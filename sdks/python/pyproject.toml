@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "flagstone"
+version = "0.1.0"
+description = "Flagstone feature flag SDK for Python."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "Apache-2.0" }
+authors = [{ name = "Flagstone" }]
+dependencies = [
+    "wasmtime>=20.0.0",
+    "requests>=2.31.0",
+]
+
+[project.optional-dependencies]
+openfeature = ["openfeature-sdk>=0.6.0"]
+test = [
+    "pytest>=8.0",
+    "responses>=0.25.0",
+]
+
+[tool.setuptools.packages.find]
+include = ["flagstone*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

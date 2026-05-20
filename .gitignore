@@ -1,0 +1,60 @@
+# Rust
+backend/target/
+backend/Cargo.lock.bak
+
+# Node
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+sdks/js/node_modules/
+sdks/js/dist/
+tests/e2e/node_modules/
+tests/e2e/test-results/
+tests/e2e/playwright-report/
+tests/api/node_modules/
+
+# Python
+sdks/python/.venv/
+sdks/python/dist/
+sdks/python/build/
+sdks/python/*.egg-info/
+**/__pycache__/
+
+# Java
+sdks/java/target/
+sdks/java/.gradle/
+sdks/java/build/
+
+# Go
+sdks/core-go/core.wasm
+sdks/go/bin/
+
+# DB / runtime
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+flagstone.db*
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*.swo
+.env
+.env.local
+
+# Rust SDK build output
+sdks/rust/target/
+
+# Runtime logs
+nohup.out
+*.log
+sdks/python/.pytest_cache/
+tests/e2e/.flagstone-creds.json
+tests/e2e/.flagstone-state.json
+.flagstone-jwt-secret
+backend/.flagstone-jwt-secret
+tests/playwright-report/
+tests/e2e/pw-uat-temp.mjs

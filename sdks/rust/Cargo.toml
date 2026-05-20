@@ -1,0 +1,48 @@
+[package]
+name = "flagstone-sdk"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.77"
+license = "Apache-2.0"
+description = "Flagstone feature flag SDK"
+repository = "https://github.com/flagstone/flagstone"
+
+[lib]
+name = "flagstone_sdk"
+path = "src/lib.rs"
+
+[dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "blocking"] }
+wasmtime = "23"
+wasmtime-wasi = "23"
+wasi-common = "23"
+parking_lot = "0.12"
+tracing = "0.1"
+thiserror = "1.0"
+chrono = { version = "0.4", default-features = false, features = ["clock", "serde"] }
+# Pin a few transitive deps to edition2021-compatible versions so the crate
+# compiles on Rust 1.77 (project MSRV). 1.2.2 of idna_adapter and 0.248+ of
+# wasm-encoder both require edition2024 (Rust 1.85+).
+idna_adapter = "=1.2.0"
+wasm-encoder = "=0.247.0"
+
+open-feature = { version = "=0.2.5", optional = true }
+
+[dev-dependencies]
+serde_json = "1.0"
+tokio = { version = "1", features = ["macros", "rt"] }
+
+[features]
+default = []
+openfeature = ["dep:open-feature"]
+
+[[example]]
+name = "basic"
+path = "examples/basic.rs"
+
+[[example]]
+name = "openfeature"
+path = "examples/openfeature.rs"
+required-features = ["openfeature"]

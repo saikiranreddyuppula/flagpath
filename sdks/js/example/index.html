@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Flagstone JS example</title>
+  </head>
+  <body>
+    <script type="module">
+      import { Client } from "../src/browser.js";
+
+      const client = new Client({
+        apiKey: "flg_ck_REPLACE_ME",
+        baseUrl: "http://localhost:8080",
+        wasmUrl: "/core.wasm",
+      });
+
+      await client.start();
+      const v = client.bool_variation("checkout-v2", { userId: "u1" }, false);
+      document.body.textContent = `checkout-v2 = ${v}`;
+    </script>
+  </body>
+</html>

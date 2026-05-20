@@ -1,0 +1,1732 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Flagstone HTTP API",
+    "version": "0.1.0",
+    "description": "Self-hosted feature flag platform. All dashboard routes use JWT (HS256, `Authorization: Bearer <jwt>`). SDK routes use opaque API keys (`Authorization: Bearer flg_sk_...` / `flg_ck_...` / `flg_dk_...`). All routes are mounted under `/api/v1`.",
+    "license": { "name": "Apache-2.0" },
+    "contact": { "name": "Flagstone" }
+  },
+  "servers": [
+    { "url": "http://localhost:8080/api/v1", "description": "Local dev" },
+    { "url": "https://your-domain/api/v1", "description": "Production" }
+  ],
+  "tags": [
+    { "name": "Auth" },
+    { "name": "Users" },
+    { "name": "Roles" },
+    { "name": "Projects" },
+    { "name": "Environments" },
+    { "name": "Flags" },
+    { "name": "Segments" },
+    { "name": "ApiKeys" },
+    { "name": "Audit" },
+    { "name": "Webhooks" },
+    { "name": "ScheduledRollouts" },
+    { "name": "PendingChanges" },
+    { "name": "SDK" }
+  ],
+  "security": [{ "bearerAuth": [] }],
+  "paths": {
+    "/auth/login": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Sign in with email + password",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/LoginBody" } } }
+        },
+        "responses": {
+          "200": {
+            "description": "Login successful",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/LoginResponse" } } }
+          },
+          "401": { "$ref": "#/components/responses/InvalidCredentials" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Sign out (denylists current JWT)",
+        "responses": {
+          "204": { "description": "Logged out" },
+          "401": { "$ref": "#/components/responses/Unauthenticated" }
+        }
+      }
+    },
+    "/auth/change-password": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Change current user's password",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ChangePasswordBody" } } }
+        },
+        "responses": {
+          "204": { "description": "Password changed" },
+          "401": { "$ref": "#/components/responses/InvalidCredentials" },
+          "422": { "$ref": "#/components/responses/ValidationFailed" }
+        }
+      }
+    },
+    "/auth/me": {
+      "get": {
+        "tags": ["Auth"],
+        "summary": "Fetch the current user",
+        "responses": {
+          "200": {
+            "description": "Current user",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/User" } } }
+          },
+          "401": { "$ref": "#/components/responses/Unauthenticated" }
+        }
+      },
+      "patch": {
+        "tags": ["Auth"],
+        "summary": "Update display name / theme on the current user",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UpdateMeBody" } } }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated user",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "user": { "$ref": "#/components/schemas/User" } } } } }
+          },
+          "422": { "$ref": "#/components/responses/ValidationFailed" }
+        }
+      }
+    },
+    "/users": {
+      "get": {
+        "tags": ["Users"],
+        "summary": "List users (admin only)",
+        "parameters": [
+          { "$ref": "#/components/parameters/Cursor" },
+          { "$ref": "#/components/parameters/Limit" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Page of users",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UserList" } } }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      },
+      "post": {
+        "tags": ["Users"],
+        "summary": "Invite a new user (admin only)",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateUserBody" } } }
+        },
+        "responses": {
+          "201": {
+            "description": "Invited user",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "user": { "$ref": "#/components/schemas/User" } } } } }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "422": { "$ref": "#/components/responses/ValidationFailed" }
+        }
+      }
+    },
+    "/users/{id}": {
+      "parameters": [{ "$ref": "#/components/parameters/IdPath" }],
+      "patch": {
+        "tags": ["Users"],
+        "summary": "Update user role/name (admin only)",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UpdateUserBody" } } }
+        },
+        "responses": {
+          "200": { "description": "Updated user", "content": { "application/json": { "schema": { "type": "object", "properties": { "user": { "$ref": "#/components/schemas/User" } } } } } },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" }
+        }
+      },
+      "delete": {
+        "tags": ["Users"],
+        "summary": "Deactivate a user (hard-delete disabled)",
+        "responses": {
+          "405": { "description": "Hard delete disabled; use POST /users/:id/deactivate" }
+        }
+      }
+    },
+    "/users/{id}/reset-password": {
+      "parameters": [{ "$ref": "#/components/parameters/IdPath" }],
+      "post": {
+        "tags": ["Users"],
+        "summary": "Admin: reset a user's password to a fresh random value",
+        "responses": {
+          "200": {
+            "description": "Reset OK",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "ok": { "type": "boolean" } } } } }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/users/{id}/activate": {
+      "parameters": [{ "$ref": "#/components/parameters/IdPath" }],
+      "post": {
+        "tags": ["Users"],
+        "summary": "Reactivate a previously deactivated user",
+        "responses": {
+          "200": { "description": "Updated user", "content": { "application/json": { "schema": { "type": "object", "properties": { "user": { "$ref": "#/components/schemas/User" } } } } } },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/users/{id}/deactivate": {
+      "parameters": [{ "$ref": "#/components/parameters/IdPath" }],
+      "post": {
+        "tags": ["Users"],
+        "summary": "Deactivate a user (soft delete)",
+        "responses": {
+          "200": { "description": "Updated user", "content": { "application/json": { "schema": { "type": "object", "properties": { "user": { "$ref": "#/components/schemas/User" } } } } } },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" }
+        }
+      }
+    },
+    "/users/{id}/roles": {
+      "parameters": [{ "$ref": "#/components/parameters/IdPath" }],
+      "get": {
+        "tags": ["Users"],
+        "summary": "List a user's assigned roles",
+        "responses": {
+          "200": {
+            "description": "Page of roles",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "items": { "type": "array", "items": { "$ref": "#/components/schemas/Role" } } } } } }
+          },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "post": {
+        "tags": ["Users"],
+        "summary": "Assign a role to a user",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "type": "object", "required": ["role_id"], "properties": { "role_id": { "type": "string" } } } } }
+        },
+        "responses": {
+          "201": { "description": "Assigned" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/users/{id}/roles/{role_id}": {
+      "parameters": [
+        { "$ref": "#/components/parameters/IdPath" },
+        { "name": "role_id", "in": "path", "required": true, "schema": { "type": "string" } }
+      ],
+      "delete": {
+        "tags": ["Users"],
+        "summary": "Unassign a role from a user",
+        "responses": {
+          "204": { "description": "Unassigned" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" }
+        }
+      }
+    },
+    "/roles": {
+      "get": {
+        "tags": ["Roles"],
+        "summary": "List roles",
+        "responses": {
+          "200": {
+            "description": "Page of roles",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "items": { "type": "array", "items": { "$ref": "#/components/schemas/Role" } } } } } }
+          }
+        }
+      },
+      "post": {
+        "tags": ["Roles"],
+        "summary": "Create a custom role",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateRoleBody" } } }
+        },
+        "responses": {
+          "201": { "description": "Created", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Role" } } } },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "422": { "$ref": "#/components/responses/ValidationFailed" }
+        }
+      }
+    },
+    "/roles/{id}": {
+      "parameters": [{ "$ref": "#/components/parameters/IdPath" }],
+      "get": {
+        "tags": ["Roles"],
+        "summary": "Fetch a single role",
+        "responses": {
+          "200": { "description": "Role", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Role" } } } },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "patch": {
+        "tags": ["Roles"],
+        "summary": "Update a role (built-in admin role is immutable)",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UpdateRoleBody" } } }
+        },
+        "responses": {
+          "200": { "description": "Updated", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Role" } } } },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" }
+        }
+      },
+      "delete": {
+        "tags": ["Roles"],
+        "summary": "Delete a custom role",
+        "responses": {
+          "204": { "description": "Deleted" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" }
+        }
+      }
+    },
+    "/projects": {
+      "get": {
+        "tags": ["Projects"],
+        "summary": "List projects (with counts)",
+        "parameters": [
+          { "$ref": "#/components/parameters/Cursor" },
+          { "$ref": "#/components/parameters/Limit" },
+          { "name": "search", "in": "query", "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Page of projects",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProjectList" } } }
+          }
+        }
+      },
+      "post": {
+        "tags": ["Projects"],
+        "summary": "Create a project (auto-seeds dev/staging/prod environments)",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateProjectBody" } } }
+        },
+        "responses": {
+          "201": { "description": "Created", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Project" } } } },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "422": { "$ref": "#/components/responses/ValidationFailed" }
+        }
+      }
+    },
+    "/projects/{id}": {
+      "parameters": [{ "$ref": "#/components/parameters/IdPath" }],
+      "get": {
+        "tags": ["Projects"],
+        "summary": "Fetch a project by id or key",
+        "responses": {
+          "200": { "description": "Project", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Project" } } } },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "patch": {
+        "tags": ["Projects"],
+        "summary": "Update project name/description",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UpdateProjectBody" } } }
+        },
+        "responses": {
+          "200": { "description": "Updated", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Project" } } } },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "delete": {
+        "tags": ["Projects"],
+        "summary": "Delete a project (cascades all child resources)",
+        "responses": {
+          "204": { "description": "Deleted" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/projects/{id}/environments": {
+      "parameters": [{ "$ref": "#/components/parameters/IdPath" }],
+      "get": {
+        "tags": ["Environments"],
+        "summary": "List environments in a project",
+        "responses": {
+          "200": {
+            "description": "Environment list",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "items": { "type": "array", "items": { "$ref": "#/components/schemas/Environment" } } } } } }
+          },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "post": {
+        "tags": ["Environments"],
+        "summary": "Create a new environment in a project",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateEnvBody" } } }
+        },
+        "responses": {
+          "201": { "description": "Created", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Environment" } } } },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "422": { "$ref": "#/components/responses/ValidationFailed" }
+        }
+      }
+    },
+    "/environments/{id}": {
+      "parameters": [{ "$ref": "#/components/parameters/IdPath" }],
+      "patch": {
+        "tags": ["Environments"],
+        "summary": "Update name/color/require_approval on an environment",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UpdateEnvBody" } } }
+        },
+        "responses": {
+          "200": { "description": "Updated", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Environment" } } } },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "delete": {
+        "tags": ["Environments"],
+        "summary": "Delete an environment (cascades flag states + scoped api keys)",
+        "responses": {
+          "204": { "description": "Deleted" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" }
+        }
+      }
+    },
+    "/projects/{id}/flags": {
+      "parameters": [{ "$ref": "#/components/parameters/IdPath" }],
+      "get": {
+        "tags": ["Flags"],
+        "summary": "List flags in a project",
+        "parameters": [
+          { "$ref": "#/components/parameters/Cursor" },
+          { "$ref": "#/components/parameters/Limit" },
+          { "name": "archived", "in": "query", "schema": { "type": "boolean", "default": false } },
+          { "name": "search", "in": "query", "schema": { "type": "string" } },
+          { "name": "q", "in": "query", "schema": { "type": "string" } },
+          { "name": "tag", "in": "query", "schema": { "type": "string" } },
+          { "name": "kind", "in": "query", "schema": { "type": "string", "enum": ["bool", "string", "number", "json"] } },
+          { "name": "env", "in": "query", "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Page of flags",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/FlagList" } } }
+          },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "post": {
+        "tags": ["Flags"],
+        "summary": "Create a flag (creates one FlagState row per env in the project)",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateFlagBody" } } }
+        },
+        "responses": {
+          "201": { "description": "Created", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Flag" } } } },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "422": { "$ref": "#/components/responses/ValidationFailed" }
+        }
+      }
+    },
+    "/flags/{id}": {
+      "parameters": [{ "$ref": "#/components/parameters/IdPath" }],
+      "get": {
+        "tags": ["Flags"],
+        "summary": "Fetch a flag with all per-env states",
+        "responses": {
+          "200": { "description": "Flag detail", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Flag" } } } },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "patch": {
+        "tags": ["Flags"],
+        "summary": "Update flag metadata (variants, prerequisites, archived, etc.)",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UpdateFlagBody" } } }
+        },
+        "responses": {
+          "200": { "description": "Updated", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Flag" } } } },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "422": { "$ref": "#/components/responses/ValidationFailed" }
+        }
+      },
+      "delete": {
+        "tags": ["Flags"],
+        "summary": "Archive a flag (subject to approval workflow)",
+        "responses": {
+          "204": { "description": "Archived" },
+          "202": { "description": "Pending approval", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PendingChangeAck" } } } },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/flags/{id}/toggle": {
+      "parameters": [{ "$ref": "#/components/parameters/IdPath" }],
+      "post": {
+        "tags": ["Flags"],
+        "summary": "Toggle a flag on/off in one environment (approval-aware)",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ToggleBody" } } }
+        },
+        "responses": {
+          "200": { "description": "State updated", "content": { "application/json": { "schema": { "type": "object", "properties": { "state": { "$ref": "#/components/schemas/FlagState" } } } } } },
+          "202": { "description": "Pending approval", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PendingChangeAck" } } } },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "422": { "$ref": "#/components/responses/ValidationFailed" }
+        }
+      }
+    },
+    "/flags/{id}/targeting": {
+      "parameters": [{ "$ref": "#/components/parameters/IdPath" }],
+      "patch": {
+        "tags": ["Flags"],
+        "summary": "Replace the targeting rules in one environment (approval-aware)",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TargetingBody" } } }
+        },
+        "responses": {
+          "200": { "description": "State updated", "content": { "application/json": { "schema": { "type": "object", "properties": { "state": { "$ref": "#/components/schemas/FlagState" } } } } } },
+          "202": { "description": "Pending approval", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PendingChangeAck" } } } },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "422": { "$ref": "#/components/responses/InvalidRules" }
+        }
+      }
+    },
+    "/flags/{id}/history": {
+      "parameters": [{ "$ref": "#/components/parameters/IdPath" }],
+      "get": {
+        "tags": ["Flags"],
+        "summary": "Audit history for a single flag",
+        "parameters": [{ "$ref": "#/components/parameters/Limit" }],
+        "responses": {
+          "200": {
+            "description": "Audit entries",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "items": { "type": "array", "items": { "$ref": "#/components/schemas/AuditLogEntry" } } } } } }
+          }
+        }
+      }
+    },
+    "/projects/{id}/segments": {
+      "parameters": [{ "$ref": "#/components/parameters/IdPath" }],
+      "get": {
+        "tags": ["Segments"],
+        "summary": "List segments in a project",
+        "responses": {
+          "200": {
+            "description": "Segment list",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "items": { "type": "array", "items": { "$ref": "#/components/schemas/Segment" } } } } } }
+          },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "post": {
+        "tags": ["Segments"],
+        "summary": "Create a segment",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateSegmentBody" } } }
+        },
+        "responses": {
+          "201": { "description": "Created", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Segment" } } } },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "422": { "$ref": "#/components/responses/ValidationFailed" }
+        }
+      }
+    },
+    "/segments/{id}": {
+      "parameters": [{ "$ref": "#/components/parameters/IdPath" }],
+      "patch": {
+        "tags": ["Segments"],
+        "summary": "Update a segment (key is immutable)",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UpdateSegmentBody" } } }
+        },
+        "responses": {
+          "200": { "description": "Updated", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Segment" } } } },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "422": { "$ref": "#/components/responses/ValidationFailed" }
+        }
+      },
+      "delete": {
+        "tags": ["Segments"],
+        "summary": "Delete a segment (refuses if any flag rule references it)",
+        "responses": {
+          "204": { "description": "Deleted" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/SegmentInUse" }
+        }
+      }
+    },
+    "/projects/{id}/api-keys": {
+      "parameters": [{ "$ref": "#/components/parameters/IdPath" }],
+      "get": {
+        "tags": ["ApiKeys"],
+        "summary": "List API keys in a project (plaintext never returned here)",
+        "responses": {
+          "200": {
+            "description": "List",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "items": { "type": "array", "items": { "$ref": "#/components/schemas/ApiKey" } } } } } }
+          },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "post": {
+        "tags": ["ApiKeys"],
+        "summary": "Create an API key (plaintext is returned exactly once)",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateApiKeyBody" } } }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ApiKeyCreated" } } }
+          },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "422": { "$ref": "#/components/responses/ValidationFailed" }
+        }
+      }
+    },
+    "/api-keys/{id}": {
+      "parameters": [{ "$ref": "#/components/parameters/IdPath" }],
+      "get": {
+        "tags": ["ApiKeys"],
+        "summary": "Fetch a single API key",
+        "responses": {
+          "200": { "description": "ApiKey", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ApiKey" } } } },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "patch": {
+        "tags": ["ApiKeys"],
+        "summary": "Update an API key's name/scopes",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UpdateApiKeyBody" } } }
+        },
+        "responses": {
+          "200": { "description": "Updated", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ApiKey" } } } },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "delete": {
+        "tags": ["ApiKeys"],
+        "summary": "Revoke an API key",
+        "responses": {
+          "204": { "description": "Revoked" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/api-keys/{id}/rotate": {
+      "parameters": [{ "$ref": "#/components/parameters/IdPath" }],
+      "post": {
+        "tags": ["ApiKeys"],
+        "summary": "Rotate an API key (returns plaintext exactly once)",
+        "responses": {
+          "200": {
+            "description": "Rotated",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ApiKeyRotated" } } }
+          },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/audit": {
+      "get": {
+        "tags": ["Audit"],
+        "summary": "List audit log entries (filterable, cursor-paginated)",
+        "parameters": [
+          { "name": "project_id", "in": "query", "schema": { "type": "string" } },
+          { "name": "environment_id", "in": "query", "schema": { "type": "string" } },
+          { "name": "actor_user_id", "in": "query", "schema": { "type": "string" } },
+          { "name": "action", "in": "query", "schema": { "type": "string" } },
+          { "name": "resource_type", "in": "query", "schema": { "type": "string" } },
+          { "name": "resource_id", "in": "query", "schema": { "type": "string" } },
+          { "name": "from", "in": "query", "description": "RFC 3339 lower bound (inclusive)", "schema": { "type": "string", "format": "date-time" } },
+          { "name": "to", "in": "query", "description": "RFC 3339 upper bound (inclusive)", "schema": { "type": "string", "format": "date-time" } },
+          { "$ref": "#/components/parameters/Cursor" },
+          { "$ref": "#/components/parameters/Limit" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Page of audit entries",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AuditList" } } }
+          }
+        }
+      }
+    },
+    "/webhooks": {
+      "get": {
+        "tags": ["Webhooks"],
+        "summary": "List webhooks (admin only)",
+        "responses": {
+          "200": {
+            "description": "Webhooks",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "items": { "type": "array", "items": { "$ref": "#/components/schemas/Webhook" } } } } } }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      },
+      "post": {
+        "tags": ["Webhooks"],
+        "summary": "Create a webhook (admin only)",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateWebhookBody" } } }
+        },
+        "responses": {
+          "201": { "description": "Created", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Webhook" } } } },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "422": { "$ref": "#/components/responses/ValidationFailed" }
+        }
+      }
+    },
+    "/webhooks/{id}": {
+      "parameters": [{ "$ref": "#/components/parameters/IdPath" }],
+      "patch": {
+        "tags": ["Webhooks"],
+        "summary": "Update a webhook (admin only)",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UpdateWebhookBody" } } }
+        },
+        "responses": {
+          "200": { "description": "Updated", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Webhook" } } } },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "delete": {
+        "tags": ["Webhooks"],
+        "summary": "Delete a webhook (admin only)",
+        "responses": {
+          "204": { "description": "Deleted" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/webhooks/{id}/test": {
+      "parameters": [{ "$ref": "#/components/parameters/IdPath" }],
+      "post": {
+        "tags": ["Webhooks"],
+        "summary": "Enqueue a test delivery for a webhook",
+        "responses": {
+          "200": {
+            "description": "Queued",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "queued": { "type": "boolean" } } } } }
+          },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/webhooks/{id}/deliveries": {
+      "parameters": [{ "$ref": "#/components/parameters/IdPath" }],
+      "get": {
+        "tags": ["Webhooks"],
+        "summary": "Recent webhook delivery attempts",
+        "parameters": [{ "$ref": "#/components/parameters/Limit" }],
+        "responses": {
+          "200": {
+            "description": "Deliveries",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "items": { "type": "array", "items": { "$ref": "#/components/schemas/WebhookDelivery" } } } } } }
+          },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/projects/{id}/webhooks": {
+      "parameters": [{ "$ref": "#/components/parameters/IdPath" }],
+      "get": {
+        "tags": ["Webhooks"],
+        "summary": "List webhooks scoped to one project",
+        "responses": {
+          "200": {
+            "description": "Webhooks",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "items": { "type": "array", "items": { "$ref": "#/components/schemas/Webhook" } } } } } }
+          }
+        }
+      },
+      "post": {
+        "tags": ["Webhooks"],
+        "summary": "Create a webhook scoped to one project",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateWebhookBody" } } }
+        },
+        "responses": {
+          "201": { "description": "Created", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Webhook" } } } }
+        }
+      }
+    },
+    "/scheduled-rollouts": {
+      "get": {
+        "tags": ["ScheduledRollouts"],
+        "summary": "List scheduled rollouts",
+        "parameters": [
+          { "name": "flag_id", "in": "query", "schema": { "type": "string" } },
+          { "name": "environment_id", "in": "query", "schema": { "type": "string" } },
+          { "name": "status", "in": "query", "schema": { "type": "string", "enum": ["pending", "fired", "cancelled"] } },
+          { "$ref": "#/components/parameters/Limit" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Page of scheduled rollouts",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "items": { "type": "array", "items": { "$ref": "#/components/schemas/ScheduledRollout" } } } } } }
+          }
+        }
+      },
+      "post": {
+        "tags": ["ScheduledRollouts"],
+        "summary": "Schedule a flag change for a future time",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateScheduledRolloutBody" } } }
+        },
+        "responses": {
+          "201": { "description": "Scheduled", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ScheduledRollout" } } } },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "422": { "$ref": "#/components/responses/ValidationFailed" }
+        }
+      }
+    },
+    "/scheduled-rollouts/{id}": {
+      "parameters": [{ "$ref": "#/components/parameters/IdPath" }],
+      "delete": {
+        "tags": ["ScheduledRollouts"],
+        "summary": "Cancel a pending scheduled rollout",
+        "responses": {
+          "204": { "description": "Cancelled" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" }
+        }
+      }
+    },
+    "/projects/{id}/scheduled-rollouts": {
+      "parameters": [{ "$ref": "#/components/parameters/IdPath" }],
+      "get": {
+        "tags": ["ScheduledRollouts"],
+        "summary": "List scheduled rollouts scoped to one project",
+        "responses": {
+          "200": {
+            "description": "Page of scheduled rollouts",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "items": { "type": "array", "items": { "$ref": "#/components/schemas/ScheduledRollout" } } } } } }
+          }
+        }
+      }
+    },
+    "/pending-changes": {
+      "get": {
+        "tags": ["PendingChanges"],
+        "summary": "List pending approval requests",
+        "parameters": [
+          { "name": "status", "in": "query", "schema": { "type": "string", "enum": ["pending", "approved", "rejected"] } },
+          { "name": "project_id", "in": "query", "schema": { "type": "string" } },
+          { "name": "environment_id", "in": "query", "schema": { "type": "string" } },
+          { "$ref": "#/components/parameters/Limit" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Page of pending changes",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "items": { "type": "array", "items": { "$ref": "#/components/schemas/PendingChange" } } } } } }
+          }
+        }
+      }
+    },
+    "/pending-changes/{id}": {
+      "parameters": [{ "$ref": "#/components/parameters/IdPath" }],
+      "delete": {
+        "tags": ["PendingChanges"],
+        "summary": "Cancel a pending change (requester or admin)",
+        "responses": {
+          "204": { "description": "Cancelled" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" }
+        }
+      }
+    },
+    "/pending-changes/{id}/approve": {
+      "parameters": [{ "$ref": "#/components/parameters/IdPath" }],
+      "post": {
+        "tags": ["PendingChanges"],
+        "summary": "Approve a pending change (reviewer must differ from requester)",
+        "responses": {
+          "200": {
+            "description": "Approved",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "pending_change": { "$ref": "#/components/schemas/PendingChange" } } } } }
+          },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" }
+        }
+      }
+    },
+    "/pending-changes/{id}/reject": {
+      "parameters": [{ "$ref": "#/components/parameters/IdPath" }],
+      "post": {
+        "tags": ["PendingChanges"],
+        "summary": "Reject a pending change",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "type": "object", "required": ["reason"], "properties": { "reason": { "type": "string" } } } } }
+        },
+        "responses": {
+          "200": {
+            "description": "Rejected",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "pending_change": { "$ref": "#/components/schemas/PendingChange" } } } } }
+          },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" }
+        }
+      }
+    },
+    "/sdk/v1/config": {
+      "get": {
+        "tags": ["SDK"],
+        "summary": "Fetch the evaluable ruleset for an environment",
+        "description": "Authenticated with an API key. Supports `If-None-Match`/`ETag` for caching, and `Accept-Encoding: gzip` for compression. Responses contain only flags marked `client_visible:true` when using a client-kind key.",
+        "security": [{ "apiKeyAuth": [] }],
+        "parameters": [
+          { "name": "If-None-Match", "in": "header", "schema": { "type": "string" } },
+          { "name": "Accept-Encoding", "in": "header", "schema": { "type": "string", "example": "gzip" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ruleset payload",
+            "headers": {
+              "ETag": { "schema": { "type": "string" }, "description": "Fingerprint of the body" },
+              "Cache-Control": { "schema": { "type": "string" }, "description": "private, max-age=30" }
+            },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SdkConfig" } } }
+          },
+          "304": { "description": "Not Modified — body cached" },
+          "401": { "$ref": "#/components/responses/Unauthenticated" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/sdk/v1/evaluate": {
+      "post": {
+        "tags": ["SDK"],
+        "summary": "Evaluate one flag for one context server-side",
+        "security": [{ "apiKeyAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/EvaluateBody" } } }
+        },
+        "responses": {
+          "200": {
+            "description": "Evaluation result",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/EvalResult" } } }
+          },
+          "401": { "$ref": "#/components/responses/Unauthenticated" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "422": { "$ref": "#/components/responses/ValidationFailed" }
+        }
+      }
+    },
+    "/sdk/v1/events": {
+      "post": {
+        "tags": ["SDK"],
+        "summary": "Report SDK-side evaluation events (telemetry)",
+        "security": [{ "apiKeyAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SdkEventsBody" } } }
+        },
+        "responses": {
+          "200": {
+            "description": "Accepted",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "accepted": { "type": "integer" } } } } }
+          },
+          "401": { "$ref": "#/components/responses/Unauthenticated" }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "HS256 JWT issued by /auth/login."
+      },
+      "apiKeyAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "flg_sk_... | flg_ck_... | flg_dk_...",
+        "description": "Opaque API key issued by /api/v1/projects/{id}/api-keys. Server keys: `flg_sk_*`. Client keys: `flg_ck_*`. SDK keys: `flg_dk_*`."
+      }
+    },
+    "parameters": {
+      "IdPath": {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "schema": { "type": "string", "description": "26-char ULID, or for some resources a slug key." }
+      },
+      "Cursor": {
+        "name": "cursor",
+        "in": "query",
+        "schema": { "type": "string", "description": "Opaque cursor returned by the previous page." }
+      },
+      "Limit": {
+        "name": "limit",
+        "in": "query",
+        "schema": { "type": "integer", "minimum": 1, "maximum": 200, "default": 50 }
+      }
+    },
+    "responses": {
+      "Unauthenticated": {
+        "description": "Missing/invalid/expired auth credentials",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+      },
+      "InvalidCredentials": {
+        "description": "Wrong email/password",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+      },
+      "Forbidden": {
+        "description": "Authenticated but lacks the required role/permission",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+      },
+      "NotFound": {
+        "description": "Resource does not exist or is not visible to the caller",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+      },
+      "Conflict": {
+        "description": "Domain conflict (uniqueness, last_admin, prerequisite_cycle, etc.)",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+      },
+      "SegmentInUse": {
+        "description": "Segment cannot be deleted because one or more flag rules reference it",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+      },
+      "ValidationFailed": {
+        "description": "Body shape OK, semantic validation rejected",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+      },
+      "InvalidRules": {
+        "description": "One or more targeting rules failed validation. `details` is an array of `{index, reason}`.",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+      },
+      "RateLimited": {
+        "description": "Caller exceeded the rate limit budget",
+        "headers": { "Retry-After": { "schema": { "type": "integer" }, "description": "Seconds until next attempt is allowed." } },
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+      }
+    },
+    "schemas": {
+      "ErrorEnvelope": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": {
+            "oneOf": [
+              { "type": "string", "description": "Legacy: snake_case code as a bare string." },
+              {
+                "type": "object",
+                "required": ["code", "message"],
+                "properties": {
+                  "code": { "type": "string", "example": "validation_failed" },
+                  "message": { "type": "string" },
+                  "details": {}
+                }
+              }
+            ]
+          }
+        },
+        "example": { "error": { "code": "validation_failed", "message": "default_variant_unknown", "details": null } }
+      },
+      "LoginBody": {
+        "type": "object",
+        "required": ["email", "password"],
+        "properties": {
+          "email": { "type": "string", "format": "email" },
+          "password": { "type": "string" }
+        }
+      },
+      "LoginResponse": {
+        "type": "object",
+        "required": ["token", "expires_at", "user"],
+        "properties": {
+          "token": { "type": "string" },
+          "expires_at": { "type": "string", "format": "date-time" },
+          "must_change_password": { "type": "boolean" },
+          "user": { "$ref": "#/components/schemas/User" }
+        }
+      },
+      "ChangePasswordBody": {
+        "type": "object",
+        "required": ["current", "new"],
+        "properties": {
+          "current": { "type": "string" },
+          "new": { "type": "string", "description": ">= 12 chars, at least one letter and one digit" }
+        }
+      },
+      "UpdateMeBody": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string", "nullable": true },
+          "theme": { "type": "string", "enum": ["light", "dark", "system"] }
+        }
+      },
+      "User": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "email": { "type": "string", "format": "email" },
+          "role": { "type": "string", "enum": ["admin", "member"] },
+          "is_active": { "type": "boolean" },
+          "deactivated_at": { "type": "string", "format": "date-time", "nullable": true },
+          "must_change_password": { "type": "boolean" },
+          "name": { "type": "string", "nullable": true },
+          "theme": { "type": "string", "enum": ["light", "dark", "system"], "nullable": true },
+          "created_at": { "type": "string", "format": "date-time" },
+          "last_login_at": { "type": "string", "format": "date-time", "nullable": true },
+          "roles": { "type": "array", "items": { "type": "string" } },
+          "permissions": { "type": "array", "items": { "type": "string" } }
+        }
+      },
+      "UserList": {
+        "type": "object",
+        "properties": {
+          "items": { "type": "array", "items": { "$ref": "#/components/schemas/User" } },
+          "next_cursor": { "type": "string", "nullable": true }
+        }
+      },
+      "CreateUserBody": {
+        "type": "object",
+        "required": ["email", "role"],
+        "properties": {
+          "email": { "type": "string", "format": "email" },
+          "name": { "type": "string", "nullable": true },
+          "role": { "type": "string", "enum": ["admin", "member"] },
+          "initial_password": { "type": "string", "nullable": true },
+          "send_invite": { "type": "boolean" }
+        }
+      },
+      "UpdateUserBody": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string" },
+          "role": { "type": "string", "enum": ["admin", "member"] }
+        }
+      },
+      "Role": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "key": { "type": "string" },
+          "name": { "type": "string" },
+          "description": { "type": "string", "nullable": true },
+          "is_system": { "type": "boolean" },
+          "permissions": { "type": "array", "items": { "type": "string" } },
+          "created_at": { "type": "string", "format": "date-time" },
+          "updated_at": { "type": "string", "format": "date-time" }
+        }
+      },
+      "CreateRoleBody": {
+        "type": "object",
+        "required": ["key", "name"],
+        "properties": {
+          "key": { "type": "string" },
+          "name": { "type": "string" },
+          "description": { "type": "string", "nullable": true },
+          "permissions": { "type": "array", "items": { "type": "string" } }
+        }
+      },
+      "UpdateRoleBody": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string" },
+          "description": { "type": "string", "nullable": true },
+          "permissions": { "type": "array", "items": { "type": "string" } }
+        }
+      },
+      "Project": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "key": { "type": "string", "description": "Slug, lowercase + digits + hyphens" },
+          "name": { "type": "string" },
+          "description": { "type": "string", "nullable": true },
+          "created_at": { "type": "string", "format": "date-time" },
+          "counts": {
+            "type": "object",
+            "properties": {
+              "flags": { "type": "integer" },
+              "environments": { "type": "integer" },
+              "segments": { "type": "integer" }
+            }
+          }
+        }
+      },
+      "ProjectList": {
+        "type": "object",
+        "properties": {
+          "items": { "type": "array", "items": { "$ref": "#/components/schemas/Project" } },
+          "next_cursor": { "type": "string", "nullable": true }
+        }
+      },
+      "CreateProjectBody": {
+        "type": "object",
+        "required": ["key", "name"],
+        "properties": {
+          "key": { "type": "string", "pattern": "^[a-z][a-z0-9-]{1,39}$" },
+          "name": { "type": "string" },
+          "description": { "type": "string", "nullable": true }
+        }
+      },
+      "UpdateProjectBody": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string" },
+          "description": { "type": "string", "nullable": true }
+        }
+      },
+      "Environment": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "project_id": { "type": "string" },
+          "key": { "type": "string" },
+          "name": { "type": "string" },
+          "color": { "type": "string", "example": "#ef4444" },
+          "require_approval": { "type": "boolean" },
+          "created_at": { "type": "string", "format": "date-time" }
+        }
+      },
+      "CreateEnvBody": {
+        "type": "object",
+        "required": ["key", "name"],
+        "properties": {
+          "key": { "type": "string" },
+          "name": { "type": "string" },
+          "color": { "type": "string", "nullable": true, "default": "#94a3b8" },
+          "require_approval": { "type": "boolean", "default": false }
+        }
+      },
+      "UpdateEnvBody": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string" },
+          "color": { "type": "string" },
+          "require_approval": { "type": "boolean" }
+        }
+      },
+      "FlagVariants": {
+        "type": "object",
+        "description": "Map of variant key to its literal value. For `kind:bool` this is `{on: true, off: false}` etc.",
+        "additionalProperties": true,
+        "example": { "on": true, "off": false }
+      },
+      "FlagState": {
+        "type": "object",
+        "properties": {
+          "flag_id": { "type": "string" },
+          "environment_id": { "type": "string" },
+          "enabled": { "type": "boolean" },
+          "default_variant_override": { "type": "string", "nullable": true },
+          "rules": { "type": "array", "items": { "$ref": "#/components/schemas/TargetingRule" } },
+          "updated_at": { "type": "string", "format": "date-time" }
+        }
+      },
+      "Flag": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "project_id": { "type": "string" },
+          "key": { "type": "string" },
+          "name": { "type": "string" },
+          "description": { "type": "string", "nullable": true },
+          "kind": { "type": "string", "enum": ["bool", "string", "number", "json"] },
+          "variants": { "$ref": "#/components/schemas/FlagVariants" },
+          "default_variant": { "type": "string" },
+          "tags": { "type": "array", "items": { "type": "string" } },
+          "prerequisites": { "type": "array", "items": { "$ref": "#/components/schemas/Prerequisite" } },
+          "client_visible": { "type": "boolean" },
+          "archived": { "type": "boolean" },
+          "created_at": { "type": "string", "format": "date-time" },
+          "updated_at": { "type": "string", "format": "date-time" },
+          "states": {
+            "type": "object",
+            "description": "Map of environment key → per-env FlagState",
+            "additionalProperties": { "$ref": "#/components/schemas/FlagState" }
+          }
+        }
+      },
+      "FlagList": {
+        "type": "object",
+        "properties": {
+          "items": { "type": "array", "items": { "$ref": "#/components/schemas/Flag" } },
+          "next_cursor": { "type": "string", "nullable": true }
+        }
+      },
+      "Prerequisite": {
+        "type": "object",
+        "required": ["flag_key", "variant"],
+        "properties": {
+          "flag_key": { "type": "string" },
+          "variant": { "type": "string" }
+        }
+      },
+      "CreateFlagBody": {
+        "type": "object",
+        "required": ["key", "name", "kind", "variants", "default_variant"],
+        "properties": {
+          "key": { "type": "string", "pattern": "^[a-z][a-z0-9-]{1,39}$" },
+          "name": { "type": "string" },
+          "description": { "type": "string", "nullable": true },
+          "kind": { "type": "string", "enum": ["bool", "string", "number", "json"] },
+          "variants": { "$ref": "#/components/schemas/FlagVariants" },
+          "default_variant": { "type": "string" },
+          "tags": { "type": "array", "items": { "type": "string" } },
+          "client_visible": { "type": "boolean", "default": true },
+          "prerequisites": { "type": "array", "items": { "$ref": "#/components/schemas/Prerequisite" } }
+        }
+      },
+      "UpdateFlagBody": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string" },
+          "description": { "type": "string", "nullable": true },
+          "variants": { "$ref": "#/components/schemas/FlagVariants" },
+          "default_variant": { "type": "string" },
+          "tags": { "type": "array", "items": { "type": "string" } },
+          "archived": { "type": "boolean" },
+          "client_visible": { "type": "boolean" },
+          "prerequisites": { "type": "array", "items": { "$ref": "#/components/schemas/Prerequisite" } },
+          "change_reason": { "type": "string" }
+        }
+      },
+      "Condition": {
+        "type": "object",
+        "required": ["attribute", "op", "values"],
+        "properties": {
+          "attribute": { "type": "string", "description": "Context attribute name. The pseudo-attribute `segment` resolves against project segments." },
+          "op": {
+            "type": "string",
+            "enum": [
+              "in", "notIn", "equals", "notEquals", "contains", "notContains",
+              "startsWith", "endsWith", "matches",
+              "gt", "gte", "lt", "lte", "before", "after",
+              "semverGt", "semverLt", "semverEq",
+              "inSegment", "notInSegment"
+            ]
+          },
+          "values": { "type": "array", "items": {} }
+        }
+      },
+      "Rollout": {
+        "type": "object",
+        "oneOf": [
+          {
+            "title": "FixedVariant",
+            "required": ["variant"],
+            "properties": {
+              "variant": { "type": "string" }
+            }
+          },
+          {
+            "title": "WeightedRollout",
+            "required": ["weights"],
+            "properties": {
+              "weights": {
+                "type": "object",
+                "description": "Map of variant key → integer 0..100. Must sum to exactly 100.",
+                "additionalProperties": { "type": "integer", "minimum": 0, "maximum": 100 }
+              },
+              "bucketBy": { "type": "string", "description": "Context attribute used as the murmur3 bucketing input. Defaults to `userId`." }
+            }
+          }
+        ]
+      },
+      "TargetingRule": {
+        "type": "object",
+        "required": ["id", "conditions", "rollout"],
+        "properties": {
+          "id": { "type": "string" },
+          "description": { "type": "string", "nullable": true },
+          "conditions": { "type": "array", "items": { "$ref": "#/components/schemas/Condition" } },
+          "rollout": { "$ref": "#/components/schemas/Rollout" }
+        }
+      },
+      "ToggleBody": {
+        "type": "object",
+        "required": ["environment_id", "enabled"],
+        "properties": {
+          "environment_id": { "type": "string" },
+          "enabled": { "type": "boolean" },
+          "change_reason": { "type": "string" }
+        }
+      },
+      "TargetingBody": {
+        "type": "object",
+        "required": ["environment_id", "rules"],
+        "properties": {
+          "environment_id": { "type": "string" },
+          "rules": { "type": "array", "items": { "$ref": "#/components/schemas/TargetingRule" } },
+          "default_variant_override": { "type": "string", "nullable": true },
+          "change_reason": { "type": "string" }
+        }
+      },
+      "PendingChangeAck": {
+        "type": "object",
+        "properties": {
+          "pending_change_id": { "type": "string" },
+          "status": { "type": "string", "enum": ["pending"] }
+        }
+      },
+      "Segment": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "project_id": { "type": "string" },
+          "key": { "type": "string" },
+          "name": { "type": "string" },
+          "description": { "type": "string", "nullable": true },
+          "conditions": { "type": "array", "items": { "$ref": "#/components/schemas/Condition" } },
+          "created_at": { "type": "string", "format": "date-time" },
+          "updated_at": { "type": "string", "format": "date-time" }
+        }
+      },
+      "CreateSegmentBody": {
+        "type": "object",
+        "required": ["key", "name"],
+        "properties": {
+          "key": { "type": "string", "pattern": "^[a-z][a-z0-9-]{1,39}$" },
+          "name": { "type": "string" },
+          "description": { "type": "string", "nullable": true },
+          "conditions": { "type": "array", "items": { "$ref": "#/components/schemas/Condition" } }
+        }
+      },
+      "UpdateSegmentBody": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string" },
+          "description": { "type": "string", "nullable": true },
+          "conditions": { "type": "array", "items": { "$ref": "#/components/schemas/Condition" } }
+        }
+      },
+      "ApiKey": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "project_id": { "type": "string" },
+          "environment_id": { "type": "string", "nullable": true },
+          "kind": { "type": "string", "enum": ["server", "client", "sdk"] },
+          "name": { "type": "string" },
+          "scopes": { "type": "array", "items": { "type": "string" } },
+          "prefix": { "type": "string", "description": "Concatenation of the kind prefix (`flg_sk_`, `flg_ck_`, `flg_dk_`) and last 4 chars. Safe to display." },
+          "created_at": { "type": "string", "format": "date-time" },
+          "last_used_at": { "type": "string", "format": "date-time", "nullable": true }
+        }
+      },
+      "CreateApiKeyBody": {
+        "type": "object",
+        "required": ["kind", "name"],
+        "properties": {
+          "kind": { "type": "string", "enum": ["server", "client", "sdk"] },
+          "environment_id": { "type": "string", "nullable": true },
+          "name": { "type": "string" },
+          "scopes": { "type": "array", "items": { "type": "string" } }
+        }
+      },
+      "UpdateApiKeyBody": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string" },
+          "scopes": { "type": "array", "items": { "type": "string" } }
+        }
+      },
+      "ApiKeyCreated": {
+        "allOf": [
+          { "$ref": "#/components/schemas/ApiKey" },
+          {
+            "type": "object",
+            "required": ["key"],
+            "properties": {
+              "key": { "type": "string", "description": "Plaintext API key. Returned exactly once at creation; surface a copy affordance." }
+            }
+          }
+        ]
+      },
+      "ApiKeyRotated": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "prefix": { "type": "string" },
+          "key": { "type": "string", "description": "New plaintext API key. Returned exactly once at rotation." },
+          "rotated_at": { "type": "string", "format": "date-time" }
+        }
+      },
+      "AuditLogEntry": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "actor_user_id": { "type": "string", "nullable": true },
+          "actor_email": { "type": "string", "format": "email", "nullable": true },
+          "action": {
+            "type": "string",
+            "description": "Examples: auth.login, flag.toggle, flag.targeting, project.created, api_key.rotated, pending_change.approved."
+          },
+          "resource_type": { "type": "string", "enum": ["user", "project", "environment", "flag", "segment", "api_key", "pending_change", "scheduled_rollout", "webhook", "role"] },
+          "resource_id": { "type": "string", "nullable": true },
+          "project_id": { "type": "string", "nullable": true },
+          "environment_id": { "type": "string", "nullable": true },
+          "payload": { "type": "object", "additionalProperties": true },
+          "created_at": { "type": "string", "format": "date-time" }
+        }
+      },
+      "AuditList": {
+        "type": "object",
+        "properties": {
+          "items": { "type": "array", "items": { "$ref": "#/components/schemas/AuditLogEntry" } },
+          "next_cursor": { "type": "string", "nullable": true }
+        }
+      },
+      "Webhook": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "project_id": { "type": "string", "nullable": true },
+          "url": { "type": "string", "format": "uri" },
+          "events": { "type": "array", "items": { "type": "string" }, "example": ["flag.toggle", "flag.targeting", "flag.created", "flag.deleted", "scheduled.fired"] },
+          "enabled": { "type": "boolean" },
+          "last_error": { "type": "string", "nullable": true },
+          "last_delivered_at": { "type": "string", "format": "date-time", "nullable": true },
+          "created_at": { "type": "string", "format": "date-time" }
+        }
+      },
+      "CreateWebhookBody": {
+        "type": "object",
+        "required": ["url", "events"],
+        "properties": {
+          "url": { "type": "string", "format": "uri" },
+          "events": { "type": "array", "items": { "type": "string" } },
+          "secret": { "type": "string", "nullable": true, "description": "HMAC-SHA256 secret used to sign deliveries (X-Flagstone-Signature)." }
+        }
+      },
+      "UpdateWebhookBody": {
+        "type": "object",
+        "properties": {
+          "url": { "type": "string", "format": "uri" },
+          "events": { "type": "array", "items": { "type": "string" } },
+          "secret": { "type": "string", "nullable": true },
+          "enabled": { "type": "boolean" }
+        }
+      },
+      "WebhookDelivery": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "webhook_id": { "type": "string" },
+          "event": { "type": "string" },
+          "payload": { "type": "object", "additionalProperties": true },
+          "status_code": { "type": "integer", "nullable": true },
+          "response_body": { "type": "string", "nullable": true },
+          "attempt": { "type": "integer" },
+          "succeeded": { "type": "boolean" },
+          "created_at": { "type": "string", "format": "date-time" }
+        }
+      },
+      "ScheduledRollout": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "flag_id": { "type": "string" },
+          "environment_id": { "type": "string" },
+          "scheduled_for": { "type": "string", "format": "date-time" },
+          "action": { "type": "string", "enum": ["toggle", "targeting", "targeting_update"] },
+          "payload": { "type": "object", "additionalProperties": true },
+          "status": { "type": "string", "enum": ["pending", "fired", "cancelled"] },
+          "created_by_user_id": { "type": "string" },
+          "created_at": { "type": "string", "format": "date-time" },
+          "fired_at": { "type": "string", "format": "date-time", "nullable": true }
+        }
+      },
+      "CreateScheduledRolloutBody": {
+        "type": "object",
+        "required": ["flag_id", "environment_id", "scheduled_for", "action", "payload"],
+        "properties": {
+          "flag_id": { "type": "string" },
+          "environment_id": { "type": "string" },
+          "scheduled_for": { "type": "string", "format": "date-time", "description": "Must be at least 60s in the future." },
+          "action": { "type": "string", "enum": ["toggle", "targeting", "targeting_update"] },
+          "payload": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "For action=toggle: {enabled:bool}. For action=targeting: {rules:[...], default_variant_override:string|null}."
+          }
+        }
+      },
+      "PendingChange": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "flag_id": { "type": "string" },
+          "environment_id": { "type": "string" },
+          "requested_by_user_id": { "type": "string" },
+          "action": { "type": "string", "enum": ["flag.toggle", "flag.targeting", "flag.delete"] },
+          "payload": { "type": "object", "additionalProperties": true },
+          "before_payload": { "type": "object", "additionalProperties": true, "nullable": true },
+          "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+          "reviewer_user_id": { "type": "string", "nullable": true },
+          "reviewed_at": { "type": "string", "format": "date-time", "nullable": true },
+          "reject_reason": { "type": "string", "nullable": true },
+          "applied_at": { "type": "string", "format": "date-time", "nullable": true },
+          "created_at": { "type": "string", "format": "date-time" },
+          "flag_key": { "type": "string", "nullable": true },
+          "flag_name": { "type": "string", "nullable": true },
+          "environment_key": { "type": "string", "nullable": true },
+          "environment_name": { "type": "string", "nullable": true },
+          "environment_color": { "type": "string", "nullable": true },
+          "project_id": { "type": "string", "nullable": true },
+          "project_key": { "type": "string", "nullable": true },
+          "project_name": { "type": "string", "nullable": true },
+          "requested_by_email": { "type": "string", "nullable": true },
+          "requested_by_name": { "type": "string", "nullable": true },
+          "reviewer_email": { "type": "string", "nullable": true },
+          "reviewer_name": { "type": "string", "nullable": true }
+        }
+      },
+      "SdkConfig": {
+        "type": "object",
+        "properties": {
+          "environment": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string" },
+              "key": { "type": "string" },
+              "name": { "type": "string" }
+            }
+          },
+          "project": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string" },
+              "key": { "type": "string" },
+              "name": { "type": "string" }
+            }
+          },
+          "flags": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": { "type": "string" },
+                "kind": { "type": "string", "enum": ["bool", "string", "number", "json"] },
+                "variants": { "$ref": "#/components/schemas/FlagVariants" },
+                "default_variant": { "type": "string" },
+                "client_visible": { "type": "boolean" },
+                "prerequisites": { "type": "array", "items": { "$ref": "#/components/schemas/Prerequisite" } },
+                "version": { "type": "integer" },
+                "state": {
+                  "type": "object",
+                  "properties": {
+                    "enabled": { "type": "boolean" },
+                    "default_variant_override": { "type": "string", "nullable": true },
+                    "rules": { "type": "array", "items": { "$ref": "#/components/schemas/TargetingRule" } }
+                  }
+                }
+              }
+            }
+          },
+          "segments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": { "type": "string" },
+                "conditions": { "type": "array", "items": { "$ref": "#/components/schemas/Condition" } },
+                "version": { "type": "integer" }
+              }
+            }
+          }
+        }
+      },
+      "EvaluateBody": {
+        "type": "object",
+        "required": ["flag_key", "context"],
+        "properties": {
+          "flag_key": { "type": "string" },
+          "context": {
+            "type": "object",
+            "description": "Free-form key→value bag of attributes about the evaluation subject (e.g. `userId`, `email`, `plan`, `country`).",
+            "additionalProperties": true,
+            "example": { "userId": "u_42", "email": "dana@acme.com", "plan": "enterprise" }
+          }
+        }
+      },
+      "EvalReason": {
+        "type": "object",
+        "required": ["kind"],
+        "properties": {
+          "kind": { "type": "string", "enum": ["TARGETING_MATCH", "FALLTHROUGH", "DEFAULT", "DISABLED", "PREREQUISITE_FAILED", "ERROR"] },
+          "rule_id": { "type": "string", "nullable": true },
+          "prerequisite_flag": { "type": "string", "nullable": true },
+          "prerequisite_variant": { "type": "string", "nullable": true },
+          "error_code": { "type": "string", "enum": ["FLAG_NOT_FOUND", "TYPE_MISMATCH", "INVALID_CONTEXT"], "nullable": true }
+        }
+      },
+      "EvalResult": {
+        "type": "object",
+        "properties": {
+          "flag_key": { "type": "string" },
+          "variant": { "type": "string" },
+          "value": { "description": "The literal value of the resolved variant. Typed per the flag's `kind`." },
+          "reason": { "$ref": "#/components/schemas/EvalReason" },
+          "flag_version": { "type": "integer" }
+        }
+      },
+      "SdkEventsBody": {
+        "type": "object",
+        "required": ["events"],
+        "properties": {
+          "events": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["flag_key"],
+              "properties": {
+                "flag_key": { "type": "string" },
+                "variant": { "type": "string", "nullable": true },
+                "ts": { "type": "string", "format": "date-time", "nullable": true }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
