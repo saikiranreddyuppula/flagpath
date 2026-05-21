@@ -102,7 +102,7 @@ test.describe('targeting', () => {
           description: 'individual',
           targetIndividual: true,
           conditions: [
-            { attribute: 'userId', op: 'in', values: ['alice@flagstone.local'] },
+            { attribute: 'userId', op: 'in', values: ['alice@flagpath.local'] },
           ],
           rollout: { variant: 'on' },
         },
@@ -110,6 +110,6 @@ test.describe('targeting', () => {
     });
     const detail = await api.get(`/flags/${flag.body.id}`);
     const dump = JSON.stringify(detail.body.states[dev.key].rules);
-    expect(dump).toContain('alice@flagstone.local');
+    expect(dump).toContain('alice@flagpath.local');
   });
 });

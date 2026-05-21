@@ -100,7 +100,7 @@ export default function Profile() {
       } else if (user) {
         setUser({ ...user, must_change_password: false });
       }
-      toast.success(firstRun ? 'Password updated. Welcome to Flagstone.' : 'Password updated.');
+      toast.success(firstRun ? 'Password updated. Welcome to Flagpath.' : 'Password updated.');
       setCurrent('');
       setNext('');
       setConfirm('');
@@ -171,7 +171,7 @@ export default function Profile() {
       <Card>
         <CardHeader>
           <CardTitle>Change password</CardTitle>
-          <CardDescription>Use a strong password unique to Flagstone.</CardDescription>
+          <CardDescription>Use a strong password unique to Flagpath.</CardDescription>
         </CardHeader>
         <CardContent>
           {pwError && (

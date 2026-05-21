@@ -1,6 +1,6 @@
-# Flagstone — Shared Build Context
+# Flagpath — Shared Build Context
 
-> **Read this first if you are a subagent working on Flagstone.** This note pins the architectural decisions every agent must respect so independent work converges. The detailed specs live in [docs/RESEARCH.md](docs/RESEARCH.md), [docs/SPEC.md](docs/SPEC.md), [docs/DESIGN.md](docs/DESIGN.md), and [docs/API.md](docs/API.md).
+> **Read this first if you are a subagent working on Flagpath.** This note pins the architectural decisions every agent must respect so independent work converges. The detailed specs live in [docs/RESEARCH.md](docs/RESEARCH.md), [docs/SPEC.md](docs/SPEC.md), [docs/DESIGN.md](docs/DESIGN.md), and [docs/API.md](docs/API.md).
 
 ## Non-negotiable choices
 
@@ -9,7 +9,7 @@
 3. **shadcn/ui** for components. Tailwind 3. Theme is blue (slate/blue palette via shadcn theme tokens).
 4. **Single port in dev and prod.** Backend listens on `:8080`. In prod, UI is embedded via `rust-embed`. In dev, backend reverse-proxies non-API requests to a child Vite process on `:5173`. User only ever hits `:8080`.
 5. **Database via sqlx::Any** (or feature-gated drivers) supporting:
-   - `sqlite://flagstone.db` (default)
+   - `sqlite://flagpath.db` (default)
    - `postgres://...`
    - `mysql://...`
    The `DATABASE_URL` env var picks. Migrations live in `backend/migrations/{sqlite,postgres,mysql}/` and are run on boot.

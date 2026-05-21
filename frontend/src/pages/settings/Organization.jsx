@@ -41,13 +41,13 @@ export default function Organization() {
           <CardTitle className="flex items-center gap-2">
             <Building2 className="h-5 w-5 text-primary" /> Overview
           </CardTitle>
-          <CardDescription>Self-hosted Flagstone instance — single-tenant.</CardDescription>
+          <CardDescription>Self-hosted Flagpath instance — single-tenant.</CardDescription>
         </CardHeader>
         <CardContent>
           <dl className="grid grid-cols-2 gap-4 text-sm">
             <div>
               <dt className="text-muted-foreground">Name</dt>
-              <dd className="mt-1 font-medium">Flagstone</dd>
+              <dd className="mt-1 font-medium">Flagpath</dd>
             </div>
             <div>
               <dt className="text-muted-foreground">Edition</dt>

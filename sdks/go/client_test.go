@@ -1,4 +1,4 @@
-package flagstone
+package flagpath
 
 import (
 	"context"
@@ -7,7 +7,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	core "github.com/flagstone-dev/flagstone/sdks/core-go"
+	core "github.com/saikiranreddyuppula/flagpath/sdks/core-go"
 )
 
 const sampleConfig = `{
@@ -182,7 +182,7 @@ func TestOpenFeatureProvider(t *testing.T) {
 	defer c.Stop(context.Background())
 
 	p := NewOpenFeatureProvider(c)
-	if p.Metadata().Name != "flagstone" {
+	if p.Metadata().Name != "flagpath" {
 		t.Fatal("provider metadata name wrong")
 	}
 	det := p.BooleanEvaluation("checkout-v2", false, EvalContext{"plan": "pro"})

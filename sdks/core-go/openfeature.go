@@ -9,7 +9,7 @@ import "encoding/json"
 //
 // The native Go SDK in sdks/go/openfeature_provider.go uses this type
 // internally and is the sanctioned way for application code to consume
-// Flagstone via OpenFeature.
+// Flagpath via OpenFeature.
 type OpenFeatureProvider struct {
 	ruleset *Ruleset
 }
@@ -25,7 +25,7 @@ func NewOpenFeatureProvider(rs *Ruleset) *OpenFeatureProvider {
 
 // Metadata returns the provider name as exposed to OpenFeature instrumentation.
 func (p *OpenFeatureProvider) Metadata() ProviderMetadata {
-	return ProviderMetadata{Name: "flagstone"}
+	return ProviderMetadata{Name: "flagpath"}
 }
 
 // ProviderMetadata mirrors openfeature.Metadata.

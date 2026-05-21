@@ -5,32 +5,32 @@ use tokio::net::TcpListener;
 use tokio::signal;
 use tokio::sync::mpsc;
 
-use flagstone::middleware::rate_limit;
+use flagpath::middleware::rate_limit;
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
-    let cfg = Arc::new(flagstone::config::Config::from_env()?);
+    let cfg = Arc::new(flagpath::config::Config::from_env()?);
 
-    flagstone::telemetry::init(&cfg.log_filter, &cfg.log_format, cfg.dev);
+    flagpath::telemetry::init(&cfg.log_filter, &cfg.log_format, cfg.dev);
 
-    let pool = flagstone::db::connect(&cfg.database_url)
+    let pool = flagpath::db::connect(&cfg.database_url)
         .await
         .with_context(|| format!("connecting to database {}", cfg.database_url))?;
-    flagstone::db::migrate(&pool).await.context("running migrations")?;
+    flagpath::db::migrate(&pool).await.context("running migrations")?;
 
-    flagstone::auth::bootstrap_admin_if_needed(&pool)
+    flagpath::auth::bootstrap_admin_if_needed(&pool)
         .await
         .context("bootstrapping admin user")?;
 
-    let jwt_keys = Arc::new(flagstone::jwt::build(&cfg.jwt_secret));
-    let evaluator = Arc::new(flagstone::evaluator::Evaluator);
+    let jwt_keys = Arc::new(flagpath::jwt::build(&cfg.jwt_secret));
+    let evaluator = Arc::new(flagpath::evaluator::Evaluator);
     let (webhook_tx, webhook_rx) = mpsc::channel(1024);
     let limiter = Some(rate_limit::build_limiter(
         cfg.sdk_rate_limit_rps,
         cfg.sdk_rate_limit_burst,
     ));
 
-    let state = flagstone::state::AppState::new(
+    let state = flagpath::state::AppState::new(
         pool,
         cfg.clone(),
         jwt_keys,
@@ -40,8 +40,8 @@ async fn main() -> anyhow::Result<()> {
         limiter,
     );
 
-    let app = flagstone::server::app(state.clone())?;
-    flagstone::tasks::spawn_all(state.clone());
+    let app = flagpath::server::app(state.clone())?;
+    flagpath::tasks::spawn_all(state.clone());
 
     let listener = TcpListener::bind(&cfg.bind_addr)
         .await
@@ -64,16 +64,16 @@ async fn main() -> anyhow::Result<()> {
     Ok(())
 }
 
-fn print_banner(cfg: &flagstone::config::Config, addr: &std::net::SocketAddr) {
+fn print_banner(cfg: &flagpath::config::Config, addr: &std::net::SocketAddr) {
     let mode = if cfg.dev { "dev (proxy)" } else { "prod (embed)" };
     tracing::info!(
         addr = %addr,
         mode = mode,
         database = %cfg.database_url,
-        "Flagstone listening"
+        "Flagpath listening"
     );
     println!(
-        "Flagstone listening on http://{addr}/  (mode: {mode}, db: {})",
+        "Flagpath listening on http://{addr}/  (mode: {mode}, db: {})",
         cfg.database_url
     );
 }

@@ -1,4 +1,4 @@
--- Flagstone observability migration (PostgreSQL).
+-- Flagpath observability migration (PostgreSQL).
 -- Adds per-variant rollup table and a downsampled exposures table. All
 -- timestamp-typed columns are stored as TEXT (ISO-8601 UTC) for sqlx::Any
 -- portability (matches the rest of the schema).

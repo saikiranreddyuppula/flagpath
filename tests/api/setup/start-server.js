@@ -1,11 +1,16 @@
 import { spawn } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const REPO_ROOT = resolve(__dirname, '../../..');
+const BACKEND_DIR = join(REPO_ROOT, 'backend');
 
 export async function startServer({ port = 8091, sdkRateLimitRps = 1000, sdkRateLimitBurst = 2000 } = {}) {
-  const dir = mkdtempSync(join(tmpdir(), 'flagstone-api-'));
-  const dbPath = join(dir, 'flagstone.db');
+  const dir = mkdtempSync(join(tmpdir(), 'flagpath-api-'));
+  const dbPath = join(dir, 'flagpath.db');
   const env = {
     ...process.env,
     DATABASE_URL: `sqlite://${dbPath}?mode=rwc`,
@@ -22,7 +27,7 @@ export async function startServer({ port = 8091, sdkRateLimitRps = 1000, sdkRate
     'cargo',
     ['run', '--quiet'],
     {
-      cwd: '/Users/saikiranreddy/Documents/projects/opensource/flagstone/backend',
+      cwd: BACKEND_DIR,
       env,
       stdio: ['ignore', 'pipe', 'pipe'],
     }
@@ -68,7 +73,7 @@ export async function startServer({ port = 8091, sdkRateLimitRps = 1000, sdkRate
     proc,
     baseURL,
     bootstrapPassword,
-    bootstrapEmail: 'admin@flagstone.local',
+    bootstrapEmail: 'admin@flagpath.local',
     cleanup() {
       try { proc.kill('SIGTERM'); } catch {}
       try { rmSync(dir, { recursive: true, force: true }); } catch {}

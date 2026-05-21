@@ -24,7 +24,7 @@ function jsonResponse(status, body, headers = {}) {
 describe("ConfigPoller", () => {
   it("rejects bad api keys", () => {
     expect(() => new ConfigPoller({
-      apiKey: "not-a-flagstone-key",
+      apiKey: "not-a-flagpath-key",
       onUpdate: () => {},
     })).toThrow();
   });

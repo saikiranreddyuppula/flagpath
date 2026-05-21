@@ -1,4 +1,4 @@
-package dev.flagstone.sdk.types;
+package dev.flagpath.sdk.types;
 
 import com.fasterxml.jackson.annotation.JsonAnyGetter;
 import com.fasterxml.jackson.annotation.JsonAnySetter;

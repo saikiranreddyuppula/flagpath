@@ -1,9 +1,9 @@
-package flagstone
+package flagpath
 
 import (
 	"encoding/json"
 
-	core "github.com/flagstone-dev/flagstone/sdks/core-go"
+	core "github.com/saikiranreddyuppula/flagpath/sdks/core-go"
 )
 
 // OpenFeatureProvider wraps a Client into an OpenFeature-style provider.
@@ -15,7 +15,7 @@ import (
 //
 //	import "github.com/open-feature/go-sdk/openfeature"
 //
-//	openfeature.SetProvider(flagstone.NewOpenFeatureProvider(client))
+//	openfeature.SetProvider(flagpath.NewOpenFeatureProvider(client))
 //	c := openfeature.NewClient("checkout")
 //	on, _ := c.BooleanValue(ctx, "checkout-v2", false, openfeature.NewEvaluationContext("u_42", nil))
 //
@@ -31,7 +31,7 @@ func NewOpenFeatureProvider(client *Client) *OpenFeatureProvider {
 
 // Metadata mirrors openfeature.Metadata.
 func (p *OpenFeatureProvider) Metadata() ProviderMetadata {
-	return ProviderMetadata{Name: "flagstone"}
+	return ProviderMetadata{Name: "flagpath"}
 }
 
 // ProviderMetadata mirrors openfeature.Metadata.

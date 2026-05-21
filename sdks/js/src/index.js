@@ -1,8 +1,8 @@
 // Default export points at the browser-friendly entry. Node consumers should
-// import from "@flagstone/sdk/node".
+// import from "@flagpath/sdk/node".
 import { Client } from "./client.js";
-import { FlagstoneProvider } from "./openfeature.js";
-import { FlagstoneStream } from "./stream.js";
+import { FlagpathProvider } from "./openfeature.js";
+import { FlagpathStream } from "./stream.js";
 
-export { Client, FlagstoneProvider, FlagstoneStream };
+export { Client, FlagpathProvider, FlagpathStream };
 export default Client;

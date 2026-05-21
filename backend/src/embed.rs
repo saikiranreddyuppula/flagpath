@@ -15,12 +15,12 @@ use axum::response::{IntoResponse, Response};
 use rust_embed::RustEmbed;
 
 const PLACEHOLDER_HTML: &str = r#"<!DOCTYPE html>
-<html><head><meta charset="utf-8"><title>Flagstone</title></head>
+<html><head><meta charset="utf-8"><title>Flagpath</title></head>
 <body style="font-family: ui-sans-serif, system-ui, sans-serif; padding: 32px;">
-<h1>Flagstone</h1>
+<h1>Flagpath</h1>
 <p>The dashboard bundle has not been built yet.</p>
 <p>For development:</p>
-<pre>FLAGSTONE_DEV=1 cargo run
+<pre>FLAGPATH_DEV=1 cargo run
 pnpm --dir frontend dev</pre>
 <p>For production:</p>
 <pre>pnpm --dir frontend build

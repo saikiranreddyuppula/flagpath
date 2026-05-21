@@ -1,6 +1,6 @@
-# flagstone-sdk (Java)
+# flagpath-sdk (Java)
 
-Java SDK for [Flagstone](../../) feature flags. Loads the canonical evaluator
+Java SDK for [Flagpath](../../) feature flags. Loads the canonical evaluator
 (`core.wasm`) via [chicory](https://github.com/dylibso/chicory) (pure-Java
 WASM runtime — no native deps) and evaluates locally.
 
@@ -10,8 +10,8 @@ Maven:
 
 ```xml
 <dependency>
-  <groupId>dev.flagstone</groupId>
-  <artifactId>flagstone-sdk</artifactId>
+  <groupId>dev.flagpath</groupId>
+  <artifactId>flagpath-sdk</artifactId>
   <version>0.1.0</version>
 </dependency>
 ```
@@ -19,7 +19,7 @@ Maven:
 ## Usage
 
 ```java
-import dev.flagstone.sdk.Client;
+import dev.flagpath.sdk.Client;
 import java.nio.file.Path;
 import java.util.Map;
 
@@ -33,7 +33,7 @@ try (Client client = new Client(opts)) {
     boolean v = client.boolVariation("checkout-v2", Map.of("userId", "u_42"), false);
     System.out.println(v);
 
-    // Inspect the structured reason — same shape across every Flagstone SDK
+    // Inspect the structured reason — same shape across every Flagpath SDK
     // and the server-side /sdk/v1/evaluate endpoint.
     var detail = client.evaluate("checkout-v2", Map.of("userId", "u_42"));
     System.out.println(detail.reason().kind() + " " + detail.reason().ruleId());
@@ -44,7 +44,7 @@ try (Client client = new Client(opts)) {
 
 ## OpenFeature
 
-`FlagstoneProvider` implements the upstream `dev.openfeature:sdk` (>= 1.10.0)
+`FlagpathProvider` implements the upstream `dev.openfeature:sdk` (>= 1.10.0)
 `FeatureProvider` interface. The dependency is declared as `<optional>true`
 in this SDK's `pom.xml` so consumers must add it themselves only when they
 opt into OpenFeature:
@@ -59,12 +59,12 @@ opt into OpenFeature:
 
 ```java
 import dev.openfeature.sdk.OpenFeatureAPI;
-import dev.flagstone.sdk.openfeature.FlagstoneProvider;
+import dev.flagpath.sdk.openfeature.FlagpathProvider;
 
-OpenFeatureAPI.getInstance().setProvider(new FlagstoneProvider(client));
+OpenFeatureAPI.getInstance().setProvider(new FlagpathProvider(client));
 ```
 
-The Flagstone `Reason.kind` is mapped onto OpenFeature's canonical reason
+The Flagpath `Reason.kind` is mapped onto OpenFeature's canonical reason
 strings: `TARGETING_MATCH`, `FALLTHROUGH`, `DISABLED` (with `ARCHIVED`
 collapsed onto it), and `ERROR` (with `PREREQUISITE_CYCLE` collapsed onto
 it); `PREREQUISITE_FAILED` passes through unchanged. Error evaluations

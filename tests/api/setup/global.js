@@ -1,4 +1,4 @@
-// Global vitest setup — boots one Flagstone server shared by every spec.
+// Global vitest setup — boots one Flagpath server shared by every spec.
 //
 // Spec files all see the same DB, so each test that needs isolation creates
 // its own project (with a unique key) and works inside that project.
@@ -8,7 +8,7 @@ import { startServer } from './start-server.js';
 let handle = null;
 
 export async function setup() {
-  const port = Number(process.env.FLAGSTONE_API_PORT || 8091);
+  const port = Number(process.env.FLAGPATH_API_PORT || 8091);
   // Production-like SDK rate limit. The rate-limit spec spins up its own
   // server with much lower limits to verify 429 behavior — see
   // specs/rate-limits.test.js.
@@ -36,7 +36,7 @@ async function rotateBootstrapPassword(h) {
   });
   if (!loginRes.ok) throw new Error(`bootstrap login failed: ${loginRes.status}`);
   const { token } = await loginRes.json();
-  const newPassword = 'FlagstoneTest!Pwd-' + Math.random().toString(36).slice(2, 10);
+  const newPassword = 'FlagpathTest!Pwd-' + Math.random().toString(36).slice(2, 10);
   const chRes = await fetch(`${h.baseURL}/api/v1/auth/change-password`, {
     method: 'POST',
     headers: {

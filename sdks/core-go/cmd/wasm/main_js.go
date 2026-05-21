@@ -6,7 +6,7 @@ import (
 	"encoding/json"
 	"syscall/js"
 
-	core "github.com/flagstone-dev/flagstone/sdks/core-go"
+	core "github.com/saikiranreddyuppula/flagpath/sdks/core-go"
 )
 
 // evaluate(rulesetJson, flagKey, contextJson) → string (JSON of EvalResult).
@@ -14,7 +14,7 @@ import (
 // Hosts running this artifact are JavaScript runtimes (browser, Node, Deno).
 // They load wasm_exec.js, instantiate the module, then call:
 //
-//	const result = JSON.parse(globalThis.flagstoneEvaluate(rulesetJson, flagKey, contextJson));
+//	const result = JSON.parse(globalThis.flagpathEvaluate(rulesetJson, flagKey, contextJson));
 //
 // All three arguments are JS strings; the return is a JS string of JSON.
 // On failure the result has reason:"ERROR" and an error_code field.
@@ -39,6 +39,6 @@ func evaluate(this js.Value, args []js.Value) interface{} {
 
 func keepAlive() {
 	c := make(chan struct{}, 0)
-	js.Global().Set("flagstoneEvaluate", js.FuncOf(evaluate))
+	js.Global().Set("flagpathEvaluate", js.FuncOf(evaluate))
 	<-c
 }

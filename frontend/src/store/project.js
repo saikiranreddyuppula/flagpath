@@ -7,6 +7,6 @@ export const useProjectStore = create(
       currentProjectKey: null,
       setProject: (key) => set({ currentProjectKey: key }),
     }),
-    { name: 'flagstone-project' },
+    { name: 'flagpath-project' },
   ),
 );

@@ -64,7 +64,7 @@ let _cachedAdminToken = null;
 
 export async function adminToken() {
   if (_cachedAdminToken) return _cachedAdminToken;
-  const email = process.env.BOOTSTRAP_EMAIL || 'admin@flagstone.local';
+  const email = process.env.BOOTSTRAP_EMAIL || 'admin@flagpath.local';
   const password = process.env.BOOTSTRAP_PASSWORD;
   if (!password) {
     throw new Error('BOOTSTRAP_PASSWORD not set in env');

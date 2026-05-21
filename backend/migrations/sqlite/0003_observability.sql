@@ -1,4 +1,4 @@
--- Flagstone observability migration (SQLite).
+-- Flagpath observability migration (SQLite).
 -- Adds per-variant rollup table and a downsampled exposures table.
 -- The original `flag_eval_stats` PK (flag_id+environment_id+day) stays as-is;
 -- variant-granular aggregation lives in `flag_eval_variant_stats`. The `variant`

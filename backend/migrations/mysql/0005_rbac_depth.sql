@@ -1,4 +1,4 @@
--- Flagstone RBAC depth migration (MySQL 8+).
+-- Flagpath RBAC depth migration (MySQL 8+).
 -- Adds project-scoped role bindings, teams, team membership, and team-scoped
 -- role bindings on top of the global RBAC tables introduced in 0002_rbac.sql.
 

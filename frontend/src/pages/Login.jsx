@@ -12,7 +12,7 @@ import { useAuthStore } from '@/store/auth';
 export default function Login() {
   const navigate = useNavigate();
   const setAuth = useAuthStore((s) => s.setAuth);
-  const [email, setEmail] = useState('admin@flagstone.local');
+  const [email, setEmail] = useState('admin@flagpath.local');
   const [password, setPassword] = useState('');
   const [error, setError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
@@ -57,9 +57,9 @@ export default function Login() {
         <CardHeader className="items-center text-center">
           <div className="mb-2 flex items-center gap-2">
             <Flag className="h-6 w-6 text-primary" />
-            <span className="text-lg font-semibold tracking-tight">Flagstone</span>
+            <span className="text-lg font-semibold tracking-tight">Flagpath</span>
           </div>
-          <CardTitle>Sign in to Flagstone</CardTitle>
+          <CardTitle>Sign in to Flagpath</CardTitle>
           <CardDescription>Use your dashboard credentials.</CardDescription>
         </CardHeader>
         <CardContent>
@@ -104,7 +104,7 @@ export default function Login() {
           <div className="mt-6 rounded-md bg-muted p-3 text-xs text-muted-foreground">
             <strong className="font-medium text-foreground">First time?</strong> Look for{' '}
             <code className="font-mono">Bootstrap admin password:</code> in the server logs and sign in as{' '}
-            <code className="font-mono">admin@flagstone.local</code>.
+            <code className="font-mono">admin@flagpath.local</code>.
           </div>
         </CardContent>
       </Card>

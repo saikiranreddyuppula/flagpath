@@ -1,9 +1,9 @@
-package dev.flagstone.sdk;
+package dev.flagpath.sdk;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import dev.flagstone.sdk.types.EvalResult;
-import dev.flagstone.sdk.types.Reason;
-import dev.flagstone.sdk.types.Ruleset;
+import dev.flagpath.sdk.types.EvalResult;
+import dev.flagpath.sdk.types.Reason;
+import dev.flagpath.sdk.types.Ruleset;
 
 import java.io.IOException;
 import java.net.URI;
@@ -29,7 +29,7 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /**
- * Flagstone client. Polls the SDK config endpoint, evaluates flags via the
+ * Flagpath client. Polls the SDK config endpoint, evaluates flags via the
  * shared WASM evaluator, and buffers analytics events.
  */
 public final class Client implements AutoCloseable {
@@ -43,7 +43,7 @@ public final class Client implements AutoCloseable {
         public String baseUrl = "http://localhost:8080";
         public long pollIntervalSeconds = 30;
         public Path wasmPath;
-        public Logger logger = Logger.getLogger("flagstone");
+        public Logger logger = Logger.getLogger("flagpath");
         public HttpClient httpClient;
     }
 
@@ -63,12 +63,12 @@ public final class Client implements AutoCloseable {
                     && !opts.apiKey.startsWith("flg_ck_")
                     && !opts.apiKey.startsWith("flg_dk_"))) {
             throw new IllegalArgumentException(
-                "apiKey must be a Flagstone key (flg_sk_, flg_ck_, or flg_dk_)");
+                "apiKey must be a Flagpath key (flg_sk_, flg_ck_, or flg_dk_)");
         }
         this.http = opts.httpClient != null ? opts.httpClient
                 : HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
         ScheduledThreadPoolExecutor exec = new ScheduledThreadPoolExecutor(2, r -> {
-            Thread t = new Thread(r, "flagstone-bg");
+            Thread t = new Thread(r, "flagpath-bg");
             t.setDaemon(true);
             return t;
         });
@@ -114,7 +114,7 @@ public final class Client implements AutoCloseable {
             record(flagKey, r.variant());
             return r;
         } catch (RuntimeException e) {
-            opts.logger.log(Level.WARNING, "flagstone eval failed", e);
+            opts.logger.log(Level.WARNING, "flagpath eval failed", e);
             return new EvalResult("", null, Reason.error("EVAL_ERROR"));
         }
     }
@@ -153,7 +153,7 @@ public final class Client implements AutoCloseable {
         try {
             fetchConfigOnce();
         } catch (Exception e) {
-            opts.logger.log(Level.WARNING, "flagstone poll error", e);
+            opts.logger.log(Level.WARNING, "flagpath poll error", e);
         }
     }
 
@@ -161,7 +161,7 @@ public final class Client implements AutoCloseable {
         try {
             flushEvents();
         } catch (Exception e) {
-            opts.logger.log(Level.WARNING, "flagstone flush error", e);
+            opts.logger.log(Level.WARNING, "flagpath flush error", e);
         }
     }
 
@@ -177,7 +177,7 @@ public final class Client implements AutoCloseable {
             HttpResponse<byte[]> res = http.send(b.build(), HttpResponse.BodyHandlers.ofByteArray());
             if (res.statusCode() == 304) return false;
             if (res.statusCode() / 100 != 2) {
-                opts.logger.warning("flagstone config fetch returned " + res.statusCode());
+                opts.logger.warning("flagpath config fetch returned " + res.statusCode());
                 return false;
             }
             Optional<String> hdr = res.headers().firstValue("etag");
@@ -186,7 +186,7 @@ public final class Client implements AutoCloseable {
             ruleset.set(rs);
             return true;
         } catch (IOException | InterruptedException e) {
-            opts.logger.log(Level.WARNING, "flagstone config fetch failed", e);
+            opts.logger.log(Level.WARNING, "flagpath config fetch failed", e);
             if (e instanceof InterruptedException) Thread.currentThread().interrupt();
             return false;
         }
@@ -218,10 +218,10 @@ public final class Client implements AutoCloseable {
                 .build();
             HttpResponse<Void> res = http.send(req, HttpResponse.BodyHandlers.discarding());
             if (res.statusCode() / 100 != 2) {
-                opts.logger.warning("flagstone events POST returned " + res.statusCode());
+                opts.logger.warning("flagpath events POST returned " + res.statusCode());
             }
         } catch (Exception e) {
-            opts.logger.log(Level.WARNING, "flagstone events POST failed", e);
+            opts.logger.log(Level.WARNING, "flagpath events POST failed", e);
             // Drop batch; analytics are best-effort.
         }
     }

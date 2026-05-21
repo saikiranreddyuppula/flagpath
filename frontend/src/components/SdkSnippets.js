@@ -4,7 +4,7 @@
  *   - install:  one-line install command (string).
  *   - render({ flagKey, environmentKey }) -> source string, 5–8 lines.
  *
- * Snippets reference `FLAGSTONE_SDK_KEY` from env; the call shape is
+ * Snippets reference `FLAGPATH_SDK_KEY` from env; the call shape is
  * intentionally identical across languages so users can compare easily.
  *
  * JavaScript entries split into two tabs internally (Node/browser); we expose
@@ -26,94 +26,99 @@ export const LANGUAGES = [
       {
         id: 'node',
         label: 'Node.js',
-        install: 'npm i @flagstone/sdk-js',
-        template: `import { FlagstoneClient } from '@flagstone/sdk-js';
+        install: 'npm i @flagpath/sdk',
+        template: `import { Client } from '@flagpath/sdk/node';
 
-const client = new FlagstoneClient({
-  sdkKey: process.env.FLAGSTONE_SDK_KEY,
-  environment: '{{environmentKey}}',
+const client = new Client({
+  apiKey: process.env.FLAGPATH_SDK_KEY, // scoped to {{environmentKey}}
+  wasmPath: './node_modules/@flagpath/sdk/dist/core.wasm',
 });
-await client.ready();
-const value = client.getValue('{{flagKey}}', { userId });`,
+await client.start();
+const value = client.bool_variation('{{flagKey}}', { userId }, false);`,
       },
       {
         id: 'browser',
         label: 'Browser',
-        install: 'npm i @flagstone/sdk-js',
-        template: `import { FlagstoneClient } from '@flagstone/sdk-js/browser';
+        install: 'npm i @flagpath/sdk',
+        template: `import { Client } from '@flagpath/sdk/browser';
 
-const client = new FlagstoneClient({
-  sdkKey: import.meta.env.VITE_FLAGSTONE_SDK_KEY,
-  environment: '{{environmentKey}}',
+const client = new Client({
+  apiKey: import.meta.env.VITE_FLAGPATH_SDK_KEY, // scoped to {{environmentKey}}
+  wasmUrl: '/core.wasm',
 });
-await client.ready();
-const value = client.getValue('{{flagKey}}', { userId });`,
+await client.start();
+const value = client.bool_variation('{{flagKey}}', { userId }, false);`,
       },
     ],
   },
   {
     id: 'python',
     label: 'Python',
-    install: 'pip install flagstone',
+    install: 'pip install flagpath',
     template: `import os
-from flagstone import Client
+from flagpath import Client
 
 client = Client(
-    sdk_key=os.environ["FLAGSTONE_SDK_KEY"],
-    environment="{{environmentKey}}",
+    api_key=os.environ["FLAGPATH_SDK_KEY"],  # scoped to {{environmentKey}}
+    wasm_path="./core.wasm",
 )
-value = client.get_value("{{flagKey}}", context={"userId": user_id})`,
+client.start()
+value = client.bool_variation("{{flagKey}}", {"userId": user_id}, default=False)`,
   },
   {
     id: 'go',
     label: 'Go',
-    install: 'go get github.com/flagstone/sdk-go',
-    template: `import "github.com/flagstone/sdk-go"
+    install: 'go get github.com/saikiranreddyuppula/flagpath/sdks/go',
+    template: `import (
+    "context"
+    flagpath "github.com/saikiranreddyuppula/flagpath/sdks/go"
+)
 
-client := flagstone.New(flagstone.Config{
-    SDKKey:      os.Getenv("FLAGSTONE_SDK_KEY"),
-    Environment: "{{environmentKey}}",
+client := flagpath.NewClient(flagpath.Options{
+    APIKey:  os.Getenv("FLAGPATH_SDK_KEY"), // scoped to {{environmentKey}}
+    BaseURL: "http://localhost:8080",
 })
-value, _ := client.GetValue(ctx, "{{flagKey}}", flagstone.Context{
-    "userId": userID,
-})`,
+_ = client.Start(context.Background())
+value := client.BoolVariation("{{flagKey}}", flagpath.EvalContext{"userId": userID}, false)`,
   },
   {
     id: 'rust',
     label: 'Rust',
-    install: 'cargo add flagstone',
-    template: `use flagstone::{Client, Config};
+    install: 'cargo add flagpath-sdk serde_json',
+    template: `use flagpath_sdk::{Client, ClientOptions, EvalContext};
+use serde_json::json;
 
-let client = Client::new(Config {
-    sdk_key: std::env::var("FLAGSTONE_SDK_KEY")?,
-    environment: "{{environmentKey}}".into(),
-});
-let value = client.get_value("{{flagKey}}", &context).await?;`,
+let client = Client::new(ClientOptions::new(std::env::var("FLAGPATH_SDK_KEY")?))?;
+client.start()?;
+let mut context: EvalContext = Default::default();
+context.insert("userId".into(), json!(user_id)); // key scoped to {{environmentKey}}
+let value = client.bool_variation("{{flagKey}}", &context, false);`,
   },
   {
     id: 'java',
     label: 'Java',
-    install: 'implementation "com.flagstone:sdk-java:1.0.0"',
-    template: `import com.flagstone.FlagstoneClient;
+    install: 'implementation "dev.flagpath:flagpath-sdk:0.1.0"',
+    template: `import dev.flagpath.sdk.Client;
+import java.nio.file.Path;
+import java.util.Map;
 
-FlagstoneClient client = FlagstoneClient.builder()
-    .sdkKey(System.getenv("FLAGSTONE_SDK_KEY"))
-    .environment("{{environmentKey}}")
-    .build();
-Object value = client.getValue("{{flagKey}}", Map.of("userId", userId));`,
+Client.Options opts = new Client.Options();
+opts.apiKey = System.getenv("FLAGPATH_SDK_KEY"); // scoped to {{environmentKey}}
+opts.wasmPath = Path.of("./core.wasm");
+try (Client client = new Client(opts)) { client.start(); boolean value = client.boolVariation("{{flagKey}}", Map.of("userId", userId), false); }`,
   },
   {
     id: 'curl',
     label: 'curl',
     install: '# uses the eval REST endpoint — no SDK install required',
-    template: `curl -X POST "$FLAGSTONE_HOST/api/v1/eval" \\
-  -H "Authorization: Bearer $FLAGSTONE_SDK_KEY" \\
+    template: `curl -s \\
+  -H "Authorization: Bearer $FLAGPATH_SDK_KEY" \\
   -H "Content-Type: application/json" \\
   -d '{
     "flag_key": "{{flagKey}}",
-    "environment": "{{environmentKey}}",
     "context": { "userId": "<user-id>" }
-  }'`,
+  }' \\
+  http://localhost:8080/api/v1/sdk/v1/evaluate`,
   },
 ];
 

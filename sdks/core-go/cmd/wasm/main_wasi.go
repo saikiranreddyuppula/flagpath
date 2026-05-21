@@ -6,7 +6,7 @@ import (
 	"encoding/json"
 	"unsafe"
 
-	core "github.com/flagstone-dev/flagstone/sdks/core-go"
+	core "github.com/saikiranreddyuppula/flagpath/sdks/core-go"
 )
 
 // WASI calling convention.

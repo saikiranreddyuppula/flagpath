@@ -2,7 +2,7 @@
 //!
 //! Forwards plain HTTP requests through `reqwest`, and upgrades WebSocket
 //! requests via `tokio-tungstenite` so HMR works through `:8080`. Triggered
-//! when `FLAGSTONE_DEV=1`.
+//! when `FLAGPATH_DEV=1`.
 
 use axum::body::Body;
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};

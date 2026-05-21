@@ -8,7 +8,7 @@ import (
 //
 // Reference: Austin Appleby, https://github.com/aappleby/smhasher.
 // This implementation is byte-for-byte compatible with the well-known
-// reference output. The seed is provided by the caller (Flagstone uses 0).
+// reference output. The seed is provided by the caller (Flagpath uses 0).
 func MurmurHash3_32(seed uint32, key string) uint32 {
 	const (
 		c1 uint32 = 0xcc9e2d51

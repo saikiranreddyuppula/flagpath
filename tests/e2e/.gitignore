@@ -1,6 +1,6 @@
 node_modules/
 test-results/
-.flagstone-creds.json
-.flagstone-state.json
+.flagpath-creds.json
+.flagpath-state.json
 playwright-report/
 ../playwright-report/

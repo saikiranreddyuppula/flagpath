@@ -1,4 +1,4 @@
-// Minimal happy-path demo of the Flagstone Go SDK.
+// Minimal happy-path demo of the Flagpath Go SDK.
 //
 // Run with:
 //
@@ -14,7 +14,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 
-	flagstone "github.com/flagstone-dev/flagstone/sdks/go"
+	flagpath "github.com/saikiranreddyuppula/flagpath/sdks/go"
 )
 
 const sampleConfig = `{
@@ -63,7 +63,7 @@ func main() {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	client := flagstone.NewClient(flagstone.Options{
+	client := flagpath.NewClient(flagpath.Options{
 		APIKey:  "flg_sk_demo",
 		BaseURL: srv.URL,
 	})
@@ -72,19 +72,19 @@ func main() {
 	}
 	defer client.Stop(context.Background())
 
-	on := client.BoolVariation("my-flag", flagstone.EvalContext{"plan": "pro"}, false)
+	on := client.BoolVariation("my-flag", flagpath.EvalContext{"plan": "pro"}, false)
 	fmt.Println("my-flag (plan=pro):", on)
 
-	off := client.BoolVariation("my-flag", flagstone.EvalContext{"plan": "free"}, false)
+	off := client.BoolVariation("my-flag", flagpath.EvalContext{"plan": "free"}, false)
 	fmt.Println("my-flag (plan=free):", off)
 
-	banner := client.StringVariation("homepage-banner", flagstone.EvalContext{"userId": "u_42"}, "Hi")
+	banner := client.StringVariation("homepage-banner", flagpath.EvalContext{"userId": "u_42"}, "Hi")
 	fmt.Println("homepage-banner (u_42):", banner)
 
 	// Inspect the structured reason: kind is "TARGETING_MATCH" /
 	// "FALLTHROUGH" / "DISABLED" / "ARCHIVED" / "PREREQUISITE_FAILED" /
 	// "ERROR". When kind == TARGETING_MATCH, RuleID names the matched rule.
-	full := client.Evaluate("my-flag", flagstone.EvalContext{"plan": "pro"})
+	full := client.Evaluate("my-flag", flagpath.EvalContext{"plan": "pro"})
 	fmt.Printf("my-flag detail: variant=%s reason.kind=%s reason.rule_id=%s\n",
 		full.Variant, full.Reason.Kind, full.Reason.RuleID)
 }

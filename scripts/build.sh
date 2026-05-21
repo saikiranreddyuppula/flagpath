@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Flagstone production build — produces a single self-contained binary.
+# Flagpath production build — produces a single self-contained binary.
 # 1. Builds the React UI (frontend/dist).
 # 2. Builds the SDK core WASM (sdks/core-go/dist/core.wasm).
 # 3. Builds the Rust backend in release mode, embedding both artefacts.
@@ -16,7 +16,7 @@ echo "[2/3] sdk core wasm build"
 echo "[3/3] backend release build"
 ( cd backend && cargo build --release )
 
-BIN="$REPO_ROOT/backend/target/release/flagstone"
+BIN="$REPO_ROOT/backend/target/release/flagpath"
 if [[ -x "$BIN" ]]; then
   echo "Built: $BIN ($(du -h "$BIN" | cut -f1))"
 else

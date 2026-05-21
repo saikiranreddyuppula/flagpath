@@ -6,15 +6,15 @@ import { fileURLToPath } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const REPO = '/Users/saikiranreddy/Documents/projects/opensource/flagstone';
+const REPO = join(__dirname, '..', '..');
 const BACKEND_PORT = 8090;
 const FRONTEND_PORT = 5173;
-const FLAGSTONE_BIN = `${REPO}/backend/target/debug/flagstone`;
+const FLAGPATH_BIN = `${REPO}/backend/target/debug/flagpath`;
 const FRONTEND_DIR = `${REPO}/frontend`;
-const LOG_FILE = '/tmp/flagstone-e2e.log';
-const VITE_LOG_FILE = '/tmp/flagstone-e2e-vite.log';
-const CREDS_FILE = join(__dirname, '.flagstone-creds.json');
-const STATE_FILE = join(__dirname, '.flagstone-state.json');
+const LOG_FILE = '/tmp/flagpath-e2e.log';
+const VITE_LOG_FILE = '/tmp/flagpath-e2e-vite.log';
+const CREDS_FILE = join(__dirname, '.flagpath-creds.json');
+const STATE_FILE = join(__dirname, '.flagpath-state.json');
 
 async function waitForHealth(url, attempts = 120) {
   for (let i = 0; i < attempts; i++) {
@@ -57,8 +57,8 @@ export default async function globalSetup() {
   await killByPort(BACKEND_PORT);
   await killByPort(FRONTEND_PORT);
 
-  const dataDir = mkdtempSync(join(tmpdir(), 'flagstone-e2e-'));
-  const dbPath = join(dataDir, 'flagstone.db');
+  const dataDir = mkdtempSync(join(tmpdir(), 'flagpath-e2e-'));
+  const dbPath = join(dataDir, 'flagpath.db');
   try {
     rmSync(LOG_FILE, { force: true });
     rmSync(VITE_LOG_FILE, { force: true });
@@ -112,13 +112,13 @@ export default async function globalSetup() {
     JWT_TTL_HOURS: '24',
     LOG_FORMAT: 'text',
     RUST_LOG: 'info,sqlx=warn,hyper=warn,tower_http=warn',
-    FLAGSTONE_DEV: '1',
-    FLAGSTONE_VITE_URL: `http://127.0.0.1:${FRONTEND_PORT}`,
+    FLAGPATH_DEV: '1',
+    FLAGPATH_VITE_URL: `http://127.0.0.1:${FRONTEND_PORT}`,
     SDK_RATE_LIMIT_RPS: '5000',
     SDK_RATE_LIMIT_BURST: '10000',
   };
 
-  const backendProc = spawn(FLAGSTONE_BIN, [], {
+  const backendProc = spawn(FLAGPATH_BIN, [], {
     cwd: dataDir,
     env,
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -193,7 +193,7 @@ export default async function globalSetup() {
       // ignore
     }
     throw new Error(
-      `backend dev-proxy did not return a Flagstone HTML shell. Got:\n${proxyHtml.slice(0, 200)}`,
+      `backend dev-proxy did not return a Flagpath HTML shell. Got:\n${proxyHtml.slice(0, 200)}`,
     );
   }
 
@@ -204,7 +204,7 @@ export default async function globalSetup() {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      email: 'admin@flagstone.local',
+      email: 'admin@flagpath.local',
       password: bootstrapPassword,
     }),
   });
@@ -236,7 +236,7 @@ export default async function globalSetup() {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      email: 'admin@flagstone.local',
+      email: 'admin@flagpath.local',
       password: NEW_ADMIN_PASSWORD,
     }),
   }).then((r) => r.json());
@@ -277,7 +277,7 @@ export default async function globalSetup() {
   // Save credentials + boot info for tests + global teardown.
   const creds = {
     baseURL: `http://127.0.0.1:${BACKEND_PORT}`,
-    adminEmail: 'admin@flagstone.local',
+    adminEmail: 'admin@flagpath.local',
     adminPassword: NEW_ADMIN_PASSWORD,
     bootstrapPassword,
     project,

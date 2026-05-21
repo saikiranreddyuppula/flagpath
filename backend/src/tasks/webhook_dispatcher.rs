@@ -99,21 +99,21 @@ async fn deliver(
         let mut req = client
             .post(url)
             .header("Content-Type", "application/json")
-            .header("X-Flagstone-Event", evt.event.as_str())
-            .header("X-Flagstone-Delivery", new_id())
+            .header("X-Flagpath-Event", evt.event.as_str())
+            .header("X-Flagpath-Delivery", new_id())
             .body(body_bytes.clone());
 
         if let Some(s) = secret {
             // SPEC.md S-WHK-1 / API.md: signature header is
-            // `X-Flagstone-Signature: sha256=<hex_hmac>`. Verifiers reproduce
+            // `X-Flagpath-Signature: sha256=<hex_hmac>`. Verifiers reproduce
             // the digest via `HMAC-SHA256(secret, raw_body_bytes)`. A
-            // secondary `X-Flagstone-Timestamp` is exposed for clients that
+            // secondary `X-Flagpath-Timestamp` is exposed for clients that
             // want replay protection — it is NOT part of the signature.
             let sig = sign(s, &body_bytes);
             let ts = chrono::Utc::now().timestamp();
             req = req
-                .header("X-Flagstone-Signature", format!("sha256={sig}"))
-                .header("X-Flagstone-Timestamp", ts.to_string());
+                .header("X-Flagpath-Signature", format!("sha256={sig}"))
+                .header("X-Flagpath-Timestamp", ts.to_string());
         }
 
         let res = req.send().await;

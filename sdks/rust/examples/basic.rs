@@ -1,7 +1,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use flagstone_sdk::{Client, ClientOptions, EvalContext};
+use flagpath_sdk::{Client, ClientOptions, EvalContext};
 use serde_json::json;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -16,7 +16,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let v = client.bool_variation("checkout-v2", &ctx, false);
     println!("checkout-v2 = {v}");
 
-    // Inspect the structured reason — same shape across every Flagstone SDK
+    // Inspect the structured reason — same shape across every Flagpath SDK
     // and the server-side /sdk/v1/evaluate endpoint.
     let detail = client.evaluate("checkout-v2", &ctx);
     println!("reason kind={} rule_id={:?}", detail.reason.kind, detail.reason.rule_id);

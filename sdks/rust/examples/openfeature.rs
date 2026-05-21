@@ -1,4 +1,4 @@
-//! Demonstrates wiring the Flagstone SDK behind an OpenFeature client.
+//! Demonstrates wiring the Flagpath SDK behind an OpenFeature client.
 //!
 //! Build & run with:
 //!
@@ -6,21 +6,21 @@
 //! cargo run --example openfeature --features openfeature
 //! ```
 //!
-//! Requires a running Flagstone backend at `BASE_URL` and a built
+//! Requires a running Flagpath backend at `BASE_URL` and a built
 //! `core.wasm` (`make -C sdks/core-go wasm`).
 
 use std::env;
 use std::sync::Arc;
 use std::time::Duration;
 
-use flagstone_sdk::openfeature::FlagstoneProvider;
-use flagstone_sdk::{Client, ClientOptions};
+use flagpath_sdk::openfeature::FlagpathProvider;
+use flagpath_sdk::{Client, ClientOptions};
 use open_feature::{EvaluationContext, OpenFeature};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let api_key = env::var("FLAGSTONE_API_KEY").unwrap_or_else(|_| "flg_sk_demo".into());
-    let base_url = env::var("FLAGSTONE_BASE_URL").unwrap_or_else(|_| "http://localhost:8080".into());
+    let api_key = env::var("FLAGPATH_API_KEY").unwrap_or_else(|_| "flg_sk_demo".into());
+    let base_url = env::var("FLAGPATH_BASE_URL").unwrap_or_else(|_| "http://localhost:8080".into());
 
     let opts = ClientOptions::new(api_key)
         .base_url(base_url)
@@ -29,7 +29,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     client.start()?;
 
     let mut api = OpenFeature::singleton_mut().await;
-    api.set_provider(FlagstoneProvider::new(Arc::clone(&client))).await;
+    api.set_provider(FlagpathProvider::new(Arc::clone(&client))).await;
     drop(api);
 
     let api = OpenFeature::singleton().await;

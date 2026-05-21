@@ -13,7 +13,7 @@ describe('pending changes (approval workflow)', () => {
   beforeAll(async () => {
     adminTok = await adminToken();
 
-    memberEmail = `${uniqKey('member')}@flagstone.test`;
+    memberEmail = `${uniqKey('member')}@flagpath.test`;
     memberPw = 'MemberPass1234';
     await request('POST', '/api/v1/users', {
       token: adminTok,

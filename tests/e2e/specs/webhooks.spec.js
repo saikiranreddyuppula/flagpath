@@ -18,12 +18,12 @@ test.describe('webhooks', () => {
   }) => {
     // Backend route is POST /projects/:id/webhooks (project-scoped).
     const created = await api.post(`/projects/${projectId}/webhooks`, {
-      url: 'https://e2e-fake.flagstone.invalid/hook',
+      url: 'https://e2e-fake.flagpath.invalid/hook',
       events: ['flag.toggled'],
       secret: 'a-very-secret-string',
     });
     expect(created.body.id).toBeTruthy();
-    expect(created.body.url).toContain('e2e-fake.flagstone.invalid');
+    expect(created.body.url).toContain('e2e-fake.flagpath.invalid');
 
     const list = await api.get(`/projects/${projectId}/webhooks`);
     const found = list.body.items.find((w) => w.id === created.body.id);
@@ -37,7 +37,7 @@ test.describe('webhooks', () => {
     projectId,
   }) => {
     const created = await api.post(`/projects/${projectId}/webhooks`, {
-      url: 'https://e2e-test-deliver.flagstone.invalid/hook',
+      url: 'https://e2e-test-deliver.flagpath.invalid/hook',
       events: ['flag.toggled'],
       secret: 'another-secret',
     });

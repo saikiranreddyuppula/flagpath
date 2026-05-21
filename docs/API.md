@@ -1,4 +1,4 @@
-# Flagstone — HTTP API Contract
+# Flagpath — HTTP API Contract
 
 > Authoritative HTTP contract. Build agents copy request/response shapes verbatim. All routes mounted under **`/api/v1`** unless explicitly absolute. JSON for everything; UTF-8.
 
@@ -687,13 +687,13 @@ All timestamps are RFC 3339 UTC (`2026-05-08T12:34:56Z`).
 
 ### 10.5 Delivery format (outbound)
 
-Flagstone POSTs:
+Flagpath POSTs:
 ```http
 POST <url>
 Content-Type: application/json
-X-Flagstone-Event: flag.toggle
-X-Flagstone-Delivery: 01HX...   (delivery ULID, idempotency key)
-X-Flagstone-Signature: sha256=<hex hmac of body using secret>   (when secret set)
+X-Flagpath-Event: flag.toggle
+X-Flagpath-Delivery: 01HX...   (delivery ULID, idempotency key)
+X-Flagpath-Signature: sha256=<hex hmac of body using secret>   (when secret set)
 
 {
   "event": "flag.toggle",

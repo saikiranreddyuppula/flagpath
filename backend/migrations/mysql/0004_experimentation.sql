@@ -1,4 +1,4 @@
--- Flagstone experimentation tables (MySQL 8+).
+-- Flagpath experimentation tables (MySQL 8+).
 -- Mirrors the SQLite shape but uses VARCHAR widths consistent with 0001.
 
 CREATE TABLE experiment_groups (

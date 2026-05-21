@@ -70,7 +70,7 @@ test.describe('auth', () => {
     api: { api },
   }) => {
     const creds = loadCreds();
-    const email = `e2e-forced-${Date.now()}@flagstone.local`;
+    const email = `e2e-forced-${Date.now()}@flagpath.local`;
     const initial = 'TempInitPwd1!';
     await api.post('/users', {
       email,
@@ -102,7 +102,7 @@ test.describe('auth', () => {
     // re-authenticates with the new password before continuing.
     await page.waitForURL((url) => !url.pathname.startsWith('/login'));
     expect(page.url()).not.toContain('/login');
-    await expect(page.getByText('Password updated. Welcome to Flagstone.')).toBeVisible();
+    await expect(page.getByText('Password updated. Welcome to Flagpath.')).toBeVisible();
     expect(creds.adminEmail).toContain('@');
   });
 });

@@ -1,7 +1,7 @@
-//! Flagstone Rust SDK.
+//! Flagpath Rust SDK.
 //!
 //! Loads `core.wasm` (built by `sdks/core-go`) via `wasmtime` and evaluates
-//! flags locally. See <https://github.com/flagstone/flagstone> for the
+//! flags locally. See <https://github.com/saikiranreddyuppula/flagpath> for the
 //! evaluator contract.
 
 #![allow(clippy::needless_doctest_main)]
@@ -14,7 +14,7 @@ pub mod types;
 pub mod openfeature;
 
 #[cfg(feature = "openfeature")]
-pub use crate::openfeature::FlagstoneProvider;
+pub use crate::openfeature::FlagpathProvider;
 
 use std::path::PathBuf;
 use std::sync::{
@@ -137,12 +137,12 @@ impl Client {
 
         let me = Arc::clone(self);
         let poll_handle = thread::Builder::new()
-            .name("flagstone-poll".into())
+            .name("flagpath-poll".into())
             .spawn(move || me.poll_loop())
             .expect("thread");
         let me2 = Arc::clone(self);
         let flush_handle = thread::Builder::new()
-            .name("flagstone-flush".into())
+            .name("flagpath-flush".into())
             .spawn(move || me2.flush_loop())
             .expect("thread");
         self.handles.lock().push(poll_handle);
@@ -158,7 +158,7 @@ impl Client {
                 break;
             }
             if let Err(err) = self.poller.fetch_once_blocking() {
-                tracing::warn!("flagstone: poll error: {err}");
+                tracing::warn!("flagpath: poll error: {err}");
             }
         }
     }
@@ -212,7 +212,7 @@ impl Client {
                 r
             }
             Err(err) => {
-                tracing::warn!("flagstone: eval err {err}");
+                tracing::warn!("flagpath: eval err {err}");
                 EvalResult {
                     variant: String::new(),
                     value: Value::Null,
@@ -294,12 +294,12 @@ impl Client {
         {
             Ok(c) => c,
             Err(err) => {
-                tracing::warn!("flagstone: http build err {err}");
+                tracing::warn!("flagpath: http build err {err}");
                 return;
             }
         };
         if let Err(err) = client.post(&url).headers(headers).json(&body).send() {
-            tracing::warn!("flagstone: events POST failed: {err}");
+            tracing::warn!("flagpath: events POST failed: {err}");
         }
     }
 }

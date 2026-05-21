@@ -1,4 +1,4 @@
-//! OpenFeature provider that wraps a Flagstone [`Client`].
+//! OpenFeature provider that wraps a Flagpath [`Client`].
 //!
 //! Compiled when the `openfeature` cargo feature is enabled. Pulls the
 //! upstream [`open-feature`] crate (pinned to `0.2.5` so the build stays on
@@ -8,24 +8,24 @@
 //!
 //! ```no_run
 //! use std::sync::Arc;
-//! use flagstone_sdk::{Client, ClientOptions};
-//! use flagstone_sdk::openfeature::FlagstoneProvider;
+//! use flagpath_sdk::{Client, ClientOptions};
+//! use flagpath_sdk::openfeature::FlagpathProvider;
 //! use open_feature::OpenFeature;
 //!
 //! # async fn run() -> Result<(), Box<dyn std::error::Error>> {
 //! let client = Arc::new(Client::new(ClientOptions::new("flg_sk_demo"))?);
 //! client.start()?;
 //! let mut api = OpenFeature::singleton_mut().await;
-//! api.set_provider(FlagstoneProvider::new(Arc::clone(&client))).await;
+//! api.set_provider(FlagpathProvider::new(Arc::clone(&client))).await;
 //! # Ok(()) }
 //! ```
 //!
 //! # Reason mapping
 //!
-//! Flagstone's structured [`Reason`](crate::Reason) is mapped onto
+//! Flagpath's structured [`Reason`](crate::Reason) is mapped onto
 //! OpenFeature's [`EvaluationReason`] enum as follows:
 //!
-//! | Flagstone `kind`        | OpenFeature `EvaluationReason` |
+//! | Flagpath `kind`        | OpenFeature `EvaluationReason` |
 //! |-------------------------|--------------------------------|
 //! | `TARGETING_MATCH`       | `TargetingMatch`               |
 //! | `FALLTHROUGH`           | `Default`                      |
@@ -51,30 +51,30 @@ use serde_json::{Map, Value as JsonValue};
 use crate::types::{EvalContext, EvalResult, Reason};
 use crate::Client;
 
-/// OpenFeature provider that delegates to a Flagstone [`Client`].
-pub struct FlagstoneProvider {
+/// OpenFeature provider that delegates to a Flagpath [`Client`].
+pub struct FlagpathProvider {
     client: Arc<Client>,
     metadata: ProviderMetadata,
 }
 
-impl FlagstoneProvider {
+impl FlagpathProvider {
     /// Create a new provider that wraps the given client. The client must
     /// already be configured (and usually started) by the caller.
     pub fn new(client: Arc<Client>) -> Self {
         Self {
             client,
-            metadata: ProviderMetadata::new("flagstone"),
+            metadata: ProviderMetadata::new("flagpath"),
         }
     }
 
     fn evaluate(&self, flag_key: &str, ctx: &EvaluationContext) -> EvalResult {
-        let flagstone_ctx = of_context_to_flagstone(ctx);
-        self.client.evaluate(flag_key, &flagstone_ctx)
+        let flagpath_ctx = of_context_to_flagpath(ctx);
+        self.client.evaluate(flag_key, &flagpath_ctx)
     }
 }
 
 #[async_trait]
-impl FeatureProvider for FlagstoneProvider {
+impl FeatureProvider for FlagpathProvider {
     fn metadata(&self) -> &ProviderMetadata {
         &self.metadata
     }
@@ -201,20 +201,20 @@ fn to_eval_error(reason: &Reason) -> EvaluationError {
     };
     EvaluationError::builder()
         .code(code)
-        .message(format!("flagstone: {}", code_str))
+        .message(format!("flagpath: {}", code_str))
         .build()
 }
 
 fn type_mismatch_error(expected: &str) -> EvaluationError {
     EvaluationError::builder()
         .code(EvaluationErrorCode::TypeMismatch)
-        .message(format!("flagstone: expected {expected}"))
+        .message(format!("flagpath: expected {expected}"))
         .build()
 }
 
-/// Convert an OpenFeature [`EvaluationContext`] into a Flagstone
+/// Convert an OpenFeature [`EvaluationContext`] into a Flagpath
 /// [`EvalContext`]. The targeting key (when present) is forwarded as `userId`.
-fn of_context_to_flagstone(ctx: &EvaluationContext) -> EvalContext {
+fn of_context_to_flagpath(ctx: &EvaluationContext) -> EvalContext {
     let mut out = EvalContext::new();
     if let Some(key) = &ctx.targeting_key {
         if !key.is_empty() {

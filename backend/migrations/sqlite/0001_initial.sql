@@ -1,4 +1,4 @@
--- Flagstone initial schema (SQLite).
+-- Flagpath initial schema (SQLite).
 -- All ids are TEXT (UUID v4 string). All booleans are INTEGER (0/1).
 -- All JSON columns are TEXT (serialised JSON). Timestamps are TEXT (ISO-8601 UTC).
 

@@ -22,7 +22,7 @@ function pickEventSource() {
   return null;
 }
 
-export class FlagstoneStream {
+export class FlagpathStream {
   constructor({ baseUrl, apiKey, onChange, onError, EventSourceImpl, logger } = {}) {
     if (!apiKey) throw new Error("apiKey required");
     this.baseUrl = (baseUrl ?? "http://localhost:8080").replace(/\/+$/, "");
@@ -42,7 +42,7 @@ export class FlagstoneStream {
     if (!this.EventSourceImpl) {
       // Streaming unavailable in this runtime; fall back silently. The
       // ConfigPoller keeps things working — there's no need to raise.
-      this.logger.warn?.("flagstone: EventSource unavailable; streaming disabled");
+      this.logger.warn?.("flagpath: EventSource unavailable; streaming disabled");
       return;
     }
     const url = `${this.baseUrl}/api/v1/sdk/v1/stream?apiKey=${encodeURIComponent(this.apiKey)}`;
@@ -65,7 +65,7 @@ export class FlagstoneStream {
       try {
         this.onChange();
       } catch (err) {
-        this.logger.warn?.(`flagstone: onChange handler threw: ${err}`);
+        this.logger.warn?.(`flagpath: onChange handler threw: ${err}`);
       }
     });
 

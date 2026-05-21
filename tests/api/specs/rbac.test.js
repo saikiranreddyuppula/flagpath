@@ -92,7 +92,7 @@ describe('rbac roles + permissions', () => {
 
   it('full role + user lifecycle: create user, assign editor role, deactivate, login is 403', async () => {
     const tempPwd = 'TempPass!1234';
-    const email = `rbac-${Date.now()}@flagstone.local`;
+    const email = `rbac-${Date.now()}@flagpath.local`;
     const cu = await request('POST', '/api/v1/users', {
       token,
       body: { email, role: 'member', initial_password: tempPwd },
@@ -147,7 +147,7 @@ describe('rbac roles + permissions', () => {
 
   it('DELETE /users/:id is 405 method_not_allowed', async () => {
     const tempPwd = 'TempPass!1234';
-    const email = `rbac-del-${Date.now()}@flagstone.local`;
+    const email = `rbac-del-${Date.now()}@flagpath.local`;
     const cu = await request('POST', '/api/v1/users', {
       token,
       body: { email, role: 'member', initial_password: tempPwd },
@@ -160,7 +160,7 @@ describe('rbac roles + permissions', () => {
   });
 
   it('viewer-only user cannot create flags (forbidden_permission)', async () => {
-    const email = `viewer-${Date.now()}@flagstone.local`;
+    const email = `viewer-${Date.now()}@flagpath.local`;
     const tempPwd = 'TempPass!1234';
     const cu = await request('POST', '/api/v1/users', {
       token,

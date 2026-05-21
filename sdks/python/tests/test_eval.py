@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from flagstone.eval import find_default_wasm
+from flagpath.eval import find_default_wasm
 
 WASM = find_default_wasm()
 SKIP_MISSING = (
@@ -45,7 +45,7 @@ SKIP = _skip_reason()
 
 @pytest.mark.skipif(SKIP is not None, reason=SKIP or "")
 def test_evaluator_loads_and_evaluates() -> None:
-    from flagstone.eval import WasmEvaluator
+    from flagpath.eval import WasmEvaluator
 
     ev = WasmEvaluator()
     ev.load(WASM)  # type: ignore[arg-type]

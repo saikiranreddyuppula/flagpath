@@ -1,4 +1,4 @@
--- Flagstone RBAC migration (MySQL 8+).
+-- Flagpath RBAC migration (MySQL 8+).
 -- Adds custom roles, per-user role membership, soft-deactivate flag on users,
 -- and per-API-key scopes. See docs/RBAC_SPEC.md.
 

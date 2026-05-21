@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const CREDS_FILE = join(__dirname, '..', '.flagstone-creds.json');
+const CREDS_FILE = join(__dirname, '..', '.flagpath-creds.json');
 
 export function loadCreds() {
   return JSON.parse(readFileSync(CREDS_FILE, 'utf-8'));

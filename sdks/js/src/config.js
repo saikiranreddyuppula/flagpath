@@ -6,7 +6,7 @@ export class ConfigPoller {
   constructor({ apiKey, baseUrl, intervalMs, logger, onUpdate, fetchImpl }) {
     if (!apiKey) throw new Error("apiKey required");
     if (!apiKey.startsWith("flg_ck_") && !apiKey.startsWith("flg_sk_") && !apiKey.startsWith("flg_dk_")) {
-      throw new Error("apiKey must be a Flagstone key (flg_ck_, flg_sk_, or flg_dk_ prefix)");
+      throw new Error("apiKey must be a Flagpath key (flg_ck_, flg_sk_, or flg_dk_ prefix)");
     }
     this.apiKey = apiKey;
     this.baseUrl = (baseUrl ?? DEFAULT_BASE).replace(/\/+$/, "");
@@ -29,12 +29,12 @@ export class ConfigPoller {
     try {
       res = await this.fetch(url, { headers });
     } catch (err) {
-      this.logger.warn?.(`flagstone: config fetch failed: ${err}`);
+      this.logger.warn?.(`flagpath: config fetch failed: ${err}`);
       return false;
     }
     if (res.status === 304) return false;
     if (!res.ok) {
-      this.logger.warn?.(`flagstone: config fetch returned ${res.status}`);
+      this.logger.warn?.(`flagpath: config fetch returned ${res.status}`);
       return false;
     }
     const etagHeader = res.headers.get?.("etag");
@@ -56,7 +56,7 @@ export class ConfigPoller {
       try {
         await this.fetchOnce();
       } catch (err) {
-        this.logger.warn?.(`flagstone: poll error: ${err}`);
+        this.logger.warn?.(`flagpath: poll error: ${err}`);
       }
       this.schedule();
     }, this.intervalMs);

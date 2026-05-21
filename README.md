@@ -1,6 +1,6 @@
-# Flagstone
+# Flagpath
 
-Flagstone is a small, self-hosted feature flag platform for teams that want
+Flagpath is a small, self-hosted feature flag platform for teams that want
 LaunchDarkly-style control without enterprise complexity, a JVM service, or an
 analytics suite attached to every flag decision.
 
@@ -8,7 +8,7 @@ It ships as a Rust backend with an embedded React dashboard, SQLite by default,
 Postgres and MySQL support, OpenFeature-oriented SDKs, local SDK evaluation, and
 a blue shadcn/ui dashboard built for day-to-day flag operations.
 
-## Why Flagstone
+## Why Flagpath
 
 Existing products are powerful, but they can be heavy for small teams:
 
@@ -19,7 +19,7 @@ Existing products are powerful, but they can be heavy for small teams:
 | PostHog | Feature flags are tied to a larger analytics stack |
 | LaunchDarkly | Enterprise pricing and enterprise workflow weight |
 
-Flagstone's target is the opposite: smallest useful system, clear operations,
+Flagpath's target is the opposite: smallest useful system, clear operations,
 fast local evaluation, and a dashboard that stays focused on flags.
 
 ## Highlights
@@ -50,7 +50,7 @@ fast local evaluation, and a dashboard that stays focused on flags.
 ## Repository Layout
 
 ```text
-flagstone/
+flagpath/
 |-- backend/              # Rust axum/sqlx service and migrations
 |-- frontend/             # React + Vite + Tailwind + shadcn/ui dashboard
 |-- sdks/
@@ -83,8 +83,8 @@ flagstone/
 ## Quick Start
 
 ```bash
-git clone https://github.com/saikiranreddyuppula/flagstone.git
-cd flagstone
+git clone https://github.com/saikiranreddyuppula/flagpath.git
+cd flagpath
 npm --prefix frontend ci
 ./scripts/dev.sh
 ```
@@ -104,10 +104,10 @@ once:
 
 ```text
 Bootstrap admin password: <generated-password>
-Username: admin@flagstone.local
+Username: admin@flagpath.local
 ```
 
-Log in as `admin@flagstone.local`, then change the password when prompted.
+Log in as `admin@flagpath.local`, then change the password when prompted.
 
 ## Production Build
 
@@ -122,8 +122,8 @@ Run the release binary:
 ```bash
 JWT_SECRET="$(openssl rand -hex 48)" \
 BIND_ADDR=0.0.0.0:8080 \
-DATABASE_URL="sqlite://flagstone.db?mode=rwc" \
-./backend/target/release/flagstone
+DATABASE_URL="sqlite://flagpath.db?mode=rwc" \
+./backend/target/release/flagpath
 ```
 
 The release binary embeds `frontend/dist` for the dashboard. Database migrations
@@ -133,32 +133,32 @@ checkout or deployment bundle.
 
 ## Database Configuration
 
-Flagstone chooses the database driver from `DATABASE_URL`.
+Flagpath chooses the database driver from `DATABASE_URL`.
 
 ### SQLite
 
 SQLite is the default and needs no external service:
 
 ```bash
-DATABASE_URL="sqlite://flagstone.db?mode=rwc" ./scripts/dev.sh
+DATABASE_URL="sqlite://flagpath.db?mode=rwc" ./scripts/dev.sh
 ```
 
 ### Postgres
 
-Create a database, then run Flagstone with a Postgres URL:
+Create a database, then run Flagpath with a Postgres URL:
 
 ```bash
-createdb flagstone
-DATABASE_URL="postgres://flagstone:flagstone@localhost:5432/flagstone" ./scripts/dev.sh
+createdb flagpath
+DATABASE_URL="postgres://flagpath:flagpath@localhost:5432/flagpath" ./scripts/dev.sh
 ```
 
 ### MySQL
 
-Create a database, then run Flagstone with a MySQL URL:
+Create a database, then run Flagpath with a MySQL URL:
 
 ```bash
-mysql -e "CREATE DATABASE flagstone CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
-DATABASE_URL="mysql://flagstone:flagstone@localhost:3306/flagstone" ./scripts/dev.sh
+mysql -e "CREATE DATABASE flagpath CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+DATABASE_URL="mysql://flagpath:flagpath@localhost:3306/flagpath" ./scripts/dev.sh
 ```
 
 Migrations are run automatically on startup.
@@ -168,20 +168,20 @@ Migrations are run automatically on startup.
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `BIND_ADDR` | `0.0.0.0:8080` | HTTP bind address for API and dashboard |
-| `DATABASE_URL` | `sqlite://flagstone.db?mode=rwc` | SQLite, Postgres, or MySQL connection string |
-| `JWT_SECRET` | generated in `.flagstone-jwt-secret` | HS256 JWT signing secret |
+| `DATABASE_URL` | `sqlite://flagpath.db?mode=rwc` | SQLite, Postgres, or MySQL connection string |
+| `JWT_SECRET` | generated in `.flagpath-jwt-secret` | HS256 JWT signing secret |
 | `JWT_TTL_HOURS` | `24` | Dashboard JWT lifetime |
 | `ALLOWED_ORIGINS` | empty | Comma-separated CORS allow-list; empty allows all in current dev-friendly mode |
 | `LOG_FORMAT` | `auto` | `auto`, plain text, or JSON-oriented tracing output |
 | `RUST_LOG` | `info,sqlx=warn,hyper=warn` | Rust tracing filter |
-| `FLAGSTONE_DEV` | false | Enables Vite reverse proxy fallback |
-| `FLAGSTONE_VITE_URL` | `http://127.0.0.1:5173` | Dev dashboard URL proxied by the backend |
+| `FLAGPATH_DEV` | false | Enables Vite reverse proxy fallback |
+| `FLAGPATH_VITE_URL` | `http://127.0.0.1:5173` | Dev dashboard URL proxied by the backend |
 | `SDK_RATE_LIMIT_RPS` | `1000` | Per-key SDK route rate limit |
 | `SDK_RATE_LIMIT_BURST` | `2000` | Per-key SDK burst capacity |
 | `AUDIT_RETENTION_DAYS` | `0` | `0` keeps audit logs forever; positive values prune older logs |
 | `TRUST_FORWARDED_FOR` | false | Trust `X-Forwarded-For` / `X-Real-IP` for login throttling behind a trusted proxy |
 | `ENABLE_HSTS` | false | Adds HSTS header when serving behind HTTPS |
-| `FLAGSTONE_STALE_THRESHOLD_DAYS` | backend task default | Stale-flag detection threshold |
+| `FLAGPATH_STALE_THRESHOLD_DAYS` | backend task default | Stale-flag detection threshold |
 
 For production, set `JWT_SECRET` explicitly. The auto-generated secret is useful
 for local development, but a multi-node deployment needs the same secret on
@@ -195,7 +195,7 @@ JWTs and invalidates old tokens when a user changes password.
 The first bootstrapped user is:
 
 ```text
-admin@flagstone.local
+admin@flagpath.local
 ```
 
 Admins can manage users from `Settings -> Users`:
@@ -260,7 +260,7 @@ Scopes can be edited from the project API Keys page.
 
 ## Feature Flag Model
 
-Flagstone models flags as project-level definitions with per-environment state.
+Flagpath models flags as project-level definitions with per-environment state.
 
 Flag definition:
 
@@ -330,7 +330,7 @@ Example config request:
 
 ```bash
 curl -i \
-  -H "Authorization: Bearer $FLAGSTONE_SDK_KEY" \
+  -H "Authorization: Bearer $FLAGPATH_SDK_KEY" \
   http://localhost:8080/api/v1/sdk/v1/config
 ```
 
@@ -338,7 +338,7 @@ Example server-side evaluation:
 
 ```bash
 curl -s \
-  -H "Authorization: Bearer $FLAGSTONE_SDK_KEY" \
+  -H "Authorization: Bearer $FLAGPATH_SDK_KEY" \
   -H "Content-Type: application/json" \
   -d '{"flag_key":"checkout-v2","context":{"userId":"u_42","plan":"enterprise"}}' \
   http://localhost:8080/api/v1/sdk/v1/evaluate
@@ -497,7 +497,7 @@ using SQLite locally and want a fresh bootstrap flow, stop the server and remove
 the local database:
 
 ```bash
-rm -f backend/flagstone.db flagstone.db
+rm -f backend/flagpath.db flagpath.db
 ```
 
 ### Login rate limits behave oddly behind a proxy
@@ -506,12 +506,12 @@ Only enable forwarded IP parsing when your proxy strips client-supplied
 forwarding headers:
 
 ```bash
-TRUST_FORWARDED_FOR=true ./backend/target/release/flagstone
+TRUST_FORWARDED_FOR=true ./backend/target/release/flagpath
 ```
 
 ## Status
 
-Flagstone is an active early implementation. The current repository contains the
+Flagpath is an active early implementation. The current repository contains the
 core server, dashboard, migrations for SQLite/Postgres/MySQL, SDKs, and
 integration tests. OAuth/SSO, managed cloud packaging, and hardened deployment
 artifacts are intentionally deferred.

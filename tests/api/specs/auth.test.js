@@ -14,12 +14,12 @@ describe('auth', () => {
 
   it('login returns token + user payload', async () => {
     const r = await request('POST', '/api/v1/auth/login', {
-      body: { email: 'admin@flagstone.local', password: process.env.BOOTSTRAP_PASSWORD },
+      body: { email: 'admin@flagpath.local', password: process.env.BOOTSTRAP_PASSWORD },
     });
     expect(r.status).toBe(200);
     expect(typeof r.body.token).toBe('string');
     expect(r.body.token.length).toBeGreaterThan(20);
-    expect(r.body.user.email).toBe('admin@flagstone.local');
+    expect(r.body.user.email).toBe('admin@flagpath.local');
     expect(r.body.user.role).toBe('admin');
     // The bootstrap admin's must_change_password is cleared by globalSetup
     // (it rotates the password to unlock the JWT middleware gate). The
@@ -29,7 +29,7 @@ describe('auth', () => {
 
   it('login with wrong password is 401 invalid_credentials', async () => {
     const r = await request('POST', '/api/v1/auth/login', {
-      body: { email: 'admin@flagstone.local', password: 'definitely-not-it' },
+      body: { email: 'admin@flagpath.local', password: 'definitely-not-it' },
     });
     expect(r.status).toBe(401);
     expect(errCode(r.body)).toBe('invalid_credentials');
@@ -46,7 +46,7 @@ describe('auth', () => {
   it('GET /auth/me returns current user', async () => {
     const r = await request('GET', '/api/v1/auth/me', { token });
     expect(r.status).toBe(200);
-    expect(r.body.email).toBe('admin@flagstone.local');
+    expect(r.body.email).toBe('admin@flagpath.local');
     expect(r.body.role).toBe('admin');
   });
 

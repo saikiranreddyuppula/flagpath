@@ -3,8 +3,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const STATE_FILE = join(__dirname, '.flagstone-state.json');
-const CREDS_FILE = join(__dirname, '.flagstone-creds.json');
+const STATE_FILE = join(__dirname, '.flagpath-state.json');
+const CREDS_FILE = join(__dirname, '.flagpath-creds.json');
 
 function killTree(pid) {
   if (!pid) return;

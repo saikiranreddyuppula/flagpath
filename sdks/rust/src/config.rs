@@ -74,7 +74,7 @@ impl ConfigPoller {
             return Ok(false);
         }
         if !status.is_success() {
-            tracing::warn!("flagstone: config fetch returned {}", status);
+            tracing::warn!("flagpath: config fetch returned {}", status);
             return Err(ConfigError::Status(status.as_u16()));
         }
         let etag = res

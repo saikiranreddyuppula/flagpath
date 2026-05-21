@@ -30,7 +30,7 @@ export const useRecentsStore = create(
       clear: () => set({ items: [] }),
     }),
     {
-      name: 'flagstone-recents',
+      name: 'flagpath-recents',
       partialize: (s) => ({ items: s.items }),
     },
   ),

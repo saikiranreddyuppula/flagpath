@@ -447,7 +447,7 @@ export default function Analytics() {
   const range = searchParams.get('range') || '7d';
   // Environment is selected via local-storage by the global EnvironmentSwitcher.
   // We mirror its value here so the analytics queries scope to the same env.
-  const envKey = searchParams.get('env') || localStorage.getItem('flagstone-env') || '';
+  const envKey = searchParams.get('env') || localStorage.getItem('flagpath-env') || '';
 
   // Look up project + env IDs (the analytics endpoints take IDs, not keys).
   const projectsQ = useQuery({

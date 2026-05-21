@@ -1,4 +1,4 @@
--- Flagstone experimentation tables (SQLite).
+-- Flagpath experimentation tables (SQLite).
 -- Auto-graduating rollouts piggy-back on `scheduled_rollouts` with a new
 -- `action = 'graduate_rollout'` value, so no schema change is needed there.
 -- Mutex groups and conversion-event ingestion get their own tables below.

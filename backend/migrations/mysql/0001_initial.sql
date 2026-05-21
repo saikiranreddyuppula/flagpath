@@ -1,4 +1,4 @@
--- Flagstone initial schema (MySQL 8+).
+-- Flagpath initial schema (MySQL 8+).
 -- All ids are VARCHAR(36) (UUID v4 string). Booleans are TINYINT(1).
 -- JSON-shaped columns are stored as TEXT for portability with sqlx::Any (the
 -- application layer (de)serialises). Timestamps are VARCHAR(40) holding

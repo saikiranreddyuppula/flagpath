@@ -1,4 +1,4 @@
-# Flagstone — Product Specification
+# Flagpath — Product Specification
 
 > Authoritative product spec for MVP. Build agents copy shapes verbatim; UAT verifies against the feature checklist line-by-line. Conforms to `CONTEXT.md` (data model + route list). Any extension is documented at the bottom.
 
@@ -7,13 +7,13 @@
 ## 1. Personas & jobs
 
 ### 1.1 DevOps / Platform Lead — "Dana"
-- **Context:** runs the Flagstone instance, owns reliability, manages who has access.
+- **Context:** runs the Flagpath instance, owns reliability, manages who has access.
 - **Jobs:**
   - Deploy the binary on a small VM with SQLite (or point at the company Postgres) and have it running in under 5 minutes.
   - Provision projects, environments, and SDK keys for application teams.
   - Invite developers, set roles, rotate keys, audit changes.
   - Trust that flag evaluation will not become a runtime bottleneck.
-- **Success looks like:** zero pages from Flagstone in the first quarter; ops surface is "one binary + one DB".
+- **Success looks like:** zero pages from Flagpath in the first quarter; ops surface is "one binary + one DB".
 
 ### 1.2 Application Engineer — "Eli"
 - **Context:** writes services in Go/Rust/JS/Python/Java; consumes flags via the SDK.
@@ -21,7 +21,7 @@
   - Wrap a code path in `client.boolVariation("checkout-v2", ctx, false)` without thinking about transport, caching, or fallbacks.
   - Test changes locally against `dev` env, promote to `staging` and `prod`.
   - Ship behind a kill switch and turn it off instantly when paged.
-  - Use a local SDK fallback when Flagstone is unreachable.
+  - Use a local SDK fallback when Flagpath is unreachable.
 - **Success looks like:** evaluation latency invisible (< 1ms from in-process WASM); SDK API matches OpenFeature so swapping providers is mechanical.
 
 ### 1.3 PM / Growth — "Priya"
@@ -249,7 +249,7 @@ Each story uses the canonical form **"As a `<role>`, I want `<goal>`, so that `<
 **S-WHK-1 — Subscribe to events**
 *As Dana, I want to be notified in Slack when a prod flag flips, so that we have a paper trail.*
 - `POST /api/v1/webhooks { url, events: ["flag.toggle","flag.targeting","flag.created","flag.deleted","scheduled.fired"], secret?, project_id? }`
-- Payload posted is `{ "event": "flag.toggle", "occurred_at": "...", "actor": {...}, "resource": {...}, "diff": {...} }`. Signed with HMAC-SHA256 using `secret`, sent in header `X-Flagstone-Signature: sha256=<hex>`.
+- Payload posted is `{ "event": "flag.toggle", "occurred_at": "...", "actor": {...}, "resource": {...}, "diff": {...} }`. Signed with HMAC-SHA256 using `secret`, sent in header `X-Flagpath-Signature: sha256=<hex>`.
 - Retries with exponential backoff up to 5 attempts (1s, 5s, 30s, 2m, 10m); permanent failure logs and disables the webhook with `last_error`.
 
 **S-WHK-2 — List / update / delete**
@@ -381,7 +381,7 @@ The UAT agent verifies each item independently. A feature is "done" when (a) bac
 ### Webhooks
 - [ ] F-67 Create / list / update / delete webhooks (admin)
 - [ ] F-68 Event filter; project filter
-- [ ] F-69 HMAC-SHA256 signature header `X-Flagstone-Signature`
+- [ ] F-69 HMAC-SHA256 signature header `X-Flagpath-Signature`
 - [ ] F-70 Retry policy 1s/5s/30s/2m/10m; auto-disable on permanent failure
 
 ### Audit log
@@ -416,7 +416,7 @@ The UAT agent verifies each item independently. A feature is "done" when (a) bac
 ## 4. Out of scope (MVP)
 
 - **OAuth / SSO / SAML / OIDC.** Login is email + password only. JWTs are HS256 with a binary-local secret.
-- **Experimentation / A-B analytics / metric ingestion.** Flagstone is a flag service, not an analytics service. No event ingestion, no funnel analysis, no goal tracking.
+- **Experimentation / A-B analytics / metric ingestion.** Flagpath is a flag service, not an analytics service. No event ingestion, no funnel analysis, no goal tracking.
 - **Mobile-only SDKs** (iOS Swift, Android Kotlin/Java native). The Java SDK targets the JVM; mobile bindings come post-MVP.
 - **Multi-region replication / active-active.** A single writer SQLite/Postgres/MySQL is the MVP topology. HA via Postgres failover is out of scope.
 - **Pricing / billing / multi-tenant SaaS plumbing.** Self-hosted only. The optional managed cloud is post-MVP.

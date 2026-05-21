@@ -1,4 +1,4 @@
-// Type declarations for @flagstone/sdk consumer DX.
+// Type declarations for @flagpath/sdk consumer DX.
 
 export interface ClientOptions {
   apiKey: string;
@@ -49,7 +49,7 @@ export class Client {
   flushEvents(): Promise<void>;
 }
 
-export class FlagstoneProvider {
+export class FlagpathProvider {
   constructor(client: Client);
   metadata: { name: string };
   initialize(): Promise<void>;

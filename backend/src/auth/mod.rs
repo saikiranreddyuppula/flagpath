@@ -189,7 +189,7 @@ where
 ///
 /// Called once on server startup. If there is any existing user, this is a
 /// no-op. Otherwise it generates a 16-char random password, hashes it, and
-/// inserts the bootstrap admin (`admin@flagstone.local`) with
+/// inserts the bootstrap admin (`admin@flagpath.local`) with
 /// `must_change_password = true`. The plaintext password is logged at INFO
 /// exactly once — the operator must capture it from the logs and use it on
 /// first login. Also seeds the three system roles (`admin`/`editor`/`viewer`)
@@ -212,7 +212,7 @@ pub async fn bootstrap_admin_if_needed(db: &DbPool) -> anyhow::Result<()> {
     let new_user = User::create(
         db,
         crate::models::CreateUser {
-            email: "admin@flagstone.local".into(),
+            email: "admin@flagpath.local".into(),
             role: "admin".into(),
             initial_password_hash: hash,
             must_change_password: true,
@@ -228,7 +228,7 @@ pub async fn bootstrap_admin_if_needed(db: &DbPool) -> anyhow::Result<()> {
 
     info!("Bootstrap admin password: {plaintext}");
     info!(
-        "Username: admin@flagstone.local — change the password immediately on first login.",
+        "Username: admin@flagpath.local — change the password immediately on first login.",
     );
     Ok(())
 }

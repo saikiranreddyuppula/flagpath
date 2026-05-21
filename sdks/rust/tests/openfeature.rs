@@ -7,8 +7,8 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use flagstone_sdk::openfeature::FlagstoneProvider;
-use flagstone_sdk::{Client, ClientOptions, Reason};
+use flagpath_sdk::openfeature::FlagpathProvider;
+use flagpath_sdk::{Client, ClientOptions, Reason};
 use open_feature::provider::{FeatureProvider, ProviderStatus};
 use open_feature::{
     EvaluationContext, EvaluationContextFieldValue, EvaluationErrorCode, EvaluationReason,
@@ -20,9 +20,9 @@ fn stub_client() -> Arc<Client> {
 }
 
 #[test]
-fn provider_metadata_identifies_flagstone() {
-    let provider = FlagstoneProvider::new(stub_client());
-    assert_eq!(provider.metadata().name, "flagstone");
+fn provider_metadata_identifies_flagpath() {
+    let provider = FlagpathProvider::new(stub_client());
+    assert_eq!(provider.metadata().name, "flagpath");
     assert_eq!(provider.status(), ProviderStatus::Ready);
 }
 
@@ -31,7 +31,7 @@ async fn missing_ruleset_surfaces_provider_not_ready() {
     // The client has not been started, so `evaluate` returns
     // Reason::error("NO_RULESET"). The provider should map that to a
     // PROVIDER_NOT_READY EvaluationError rather than returning a default.
-    let provider = FlagstoneProvider::new(stub_client());
+    let provider = FlagpathProvider::new(stub_client());
     let ctx = EvaluationContext::default().with_targeting_key("u_42");
 
     let err = provider
@@ -43,7 +43,7 @@ async fn missing_ruleset_surfaces_provider_not_ready() {
 
 #[tokio::test]
 async fn unknown_flag_surfaces_each_typed_method() {
-    let provider = FlagstoneProvider::new(stub_client());
+    let provider = FlagpathProvider::new(stub_client());
     let ctx = EvaluationContext::default();
 
     assert!(provider.resolve_bool_value("k", &ctx).await.is_err());
@@ -55,7 +55,7 @@ async fn unknown_flag_surfaces_each_typed_method() {
 
 #[test]
 fn reason_mapping_round_trip() {
-    use flagstone_sdk::openfeature::test_helpers::map_reason_for_test;
+    use flagpath_sdk::openfeature::test_helpers::map_reason_for_test;
 
     assert_eq!(
         map_reason_for_test(&Reason::of(Reason::TARGETING_MATCH)),
@@ -89,10 +89,10 @@ fn reason_mapping_round_trip() {
 
 #[tokio::test]
 async fn context_targeting_key_passes_through() {
-    // Verifies that the OpenFeature targeting key is forwarded to Flagstone
+    // Verifies that the OpenFeature targeting key is forwarded to Flagpath
     // as `userId`. Errors from the unstarted client are fine - we only need
     // to ensure the call shape compiles and the conversion does not panic.
-    let provider = FlagstoneProvider::new(stub_client());
+    let provider = FlagpathProvider::new(stub_client());
     let ctx = EvaluationContext::default()
         .with_targeting_key("u_42")
         .with_custom_field("plan", "enterprise")

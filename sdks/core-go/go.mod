@@ -1,3 +1,3 @@
-module github.com/flagstone-dev/flagstone/sdks/core-go
+module github.com/saikiranreddyuppula/flagpath/sdks/core-go
 
 go 1.22

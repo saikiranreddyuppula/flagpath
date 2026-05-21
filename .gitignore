@@ -34,7 +34,7 @@ sdks/go/bin/
 *.db-journal
 *.db-wal
 *.db-shm
-flagstone.db*
+flagpath.db*
 
 # OS / editor
 .DS_Store
@@ -52,9 +52,9 @@ sdks/rust/target/
 nohup.out
 *.log
 sdks/python/.pytest_cache/
-tests/e2e/.flagstone-creds.json
-tests/e2e/.flagstone-state.json
-.flagstone-jwt-secret
-backend/.flagstone-jwt-secret
+tests/e2e/.flagpath-creds.json
+tests/e2e/.flagpath-state.json
+.flagpath-jwt-secret
+backend/.flagpath-jwt-secret
 tests/playwright-report/
 tests/e2e/pw-uat-temp.mjs

@@ -175,7 +175,7 @@ export default function Sidebar() {
     <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col self-start border-r border-sidebar-border bg-sidebar text-sidebar-foreground md:flex">
       <div className="flex h-14 shrink-0 items-center gap-2 border-b border-sidebar-border px-4">
         <Flag className="h-5 w-5 text-sidebar-primary" />
-        <span className="text-base font-semibold">Flagstone</span>
+        <span className="text-base font-semibold">Flagpath</span>
       </div>
 
       <div className="shrink-0 px-3 pt-3">

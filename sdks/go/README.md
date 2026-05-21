@@ -1,12 +1,12 @@
-# Flagstone Go SDK
+# Flagpath Go SDK
 
-The native Go SDK for [Flagstone](../../README.md). Wraps the canonical Go
+The native Go SDK for [Flagpath](../../README.md). Wraps the canonical Go
 evaluator from `sdks/core-go/` so evaluation is in-process and zero-RTT.
 
 ## Install
 
 ```bash
-go get github.com/flagstone-dev/flagstone/sdks/go
+go get github.com/saikiranreddyuppula/flagpath/sdks/go
 ```
 
 ## Quick start
@@ -15,19 +15,19 @@ go get github.com/flagstone-dev/flagstone/sdks/go
 import (
     "context"
 
-    flagstone "github.com/flagstone-dev/flagstone/sdks/go"
+    flagpath "github.com/saikiranreddyuppula/flagpath/sdks/go"
 )
 
-client := flagstone.NewClient(flagstone.Options{
+client := flagpath.NewClient(flagpath.Options{
     APIKey:  "flg_sk_...",
-    BaseURL: "https://flagstone.example.com",
+    BaseURL: "https://flagpath.example.com",
 })
 if err := client.Start(context.Background()); err != nil {
     panic(err)
 }
 defer client.Stop(context.Background())
 
-on := client.BoolVariation("checkout-v2", flagstone.EvalContext{
+on := client.BoolVariation("checkout-v2", flagpath.EvalContext{
     "userId": "u_42",
     "plan":   "enterprise",
 }, false)
@@ -50,7 +50,7 @@ evaluation is fully in-process — no per-call network.
 `EvalContext` is `map[string]interface{}`. Any keys you put in are visible to
 rule conditions.
 
-`Reason` is a structured object with the same shape every Flagstone SDK and
+`Reason` is a structured object with the same shape every Flagpath SDK and
 the server-side `/sdk/v1/evaluate` endpoint return:
 
 ```go
@@ -71,7 +71,7 @@ fmt.Println(res.Reason.Kind, res.Reason.RuleID)
 ```go
 import "github.com/open-feature/go-sdk/openfeature"
 
-openfeature.SetProvider(flagstone.NewOpenFeatureProvider(client))
+openfeature.SetProvider(flagpath.NewOpenFeatureProvider(client))
 ```
 
 The provider implements the OpenFeature `FeatureProvider` interface
@@ -86,4 +86,4 @@ go run .
 ```
 
 The demo spins up an in-process `httptest` server with a fixed ruleset and
-evaluates two flags — no external Flagstone instance required.
+evaluates two flags — no external Flagpath instance required.

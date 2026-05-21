@@ -1,4 +1,4 @@
-# Flagstone — UX/UI Design Specification
+# Flagpath — UX/UI Design Specification
 
 > Implementation contract for the frontend. Pure-JS React + Vite + Tailwind 3 + shadcn/ui.
 > Blue theme, light + dark. Inter (sans) + JetBrains Mono (mono). Lucide icons.
@@ -207,7 +207,7 @@ right of the sidebar). Main content scrolls; sidebar and top bar do not.
 ```
 +----------+--------------------------------------------------------------+
 |          |  [env: production v]  [search...        ]  [+ New flag] [☼] |  <- top bar h-14
-| Flagstone|                                                              |
+| Flagpath|                                                              |
 | ▼ acme   +--------------------------------------------------------------+
 |          |                                                              |
 |  Flag    |                                                              |
@@ -228,7 +228,7 @@ right of the sidebar). Main content scrolls; sidebar and top bar do not.
 
 **Sidebar contents (top to bottom):**
 
-1. **Brand block** (`h-14`, border-b): Flagstone wordmark in `font-semibold`, primary blue.
+1. **Brand block** (`h-14`, border-b): Flagpath wordmark in `font-semibold`, primary blue.
 2. **Project switcher** — full-width `Button variant="outline"` with `FolderKanban` icon,
    project name, `ChevronsUpDown` on right. Opens a `Popover` containing a `Command` list
    of projects with search; bottom of popover has a sticky "+ New project" `CommandItem`.
@@ -277,7 +277,7 @@ bootstrap password — UI auto-advances to mode (b)).
 +----------------------------------------------------------+
 |                                                          |
 |                  ┌─────────────────────┐                 |
-|                  │   Flagstone         │                 |
+|                  │   Flagpath         │                 |
 |                  │   Sign in           │                 |
 |                  ├─────────────────────┤                 |
 |                  │ Username            │                 |
@@ -770,7 +770,7 @@ dialog flips to a copy-once view identical to the API key dialog:
 The invitee will set their password
 on first login.
 
-https://flagstone.acme.com/invite/abc...   [ 📋 Copy ]
+https://flagpath.acme.com/invite/abc...   [ 📋 Copy ]
 
 I shared this link.                    [ Close ]
 ```
@@ -1120,7 +1120,7 @@ Always single-line, present tense.
 - Network error fallback: `Something went wrong. Try again.`
 - Stale data: `This page is out of date — refreshing.` (auto-dismissed; appears when the
   server returns 412 on a PATCH due to ETag mismatch)
-- Bootstrap password change success: `Password updated. Welcome to Flagstone.`
+- Bootstrap password change success: `Password updated. Welcome to Flagpath.`
 - Profile password change: `Password updated.`
 - Invite created: (no toast — modal shows link)
 - User removed: `<email> removed.`

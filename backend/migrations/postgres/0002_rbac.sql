@@ -1,4 +1,4 @@
--- Flagstone RBAC migration (PostgreSQL).
+-- Flagpath RBAC migration (PostgreSQL).
 -- Adds custom roles, per-user role membership, soft-deactivate flag on users,
 -- and per-API-key scopes. See docs/RBAC_SPEC.md. Permissions/scopes stored as
 -- TEXT (JSON) for portability with sqlx::Any.

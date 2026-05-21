@@ -1,5 +1,5 @@
 import { Client } from "./client.js";
-import { FlagstoneProvider } from "./openfeature.js";
+import { FlagpathProvider } from "./openfeature.js";
 
-export { Client, FlagstoneProvider };
+export { Client, FlagpathProvider };
 export default Client;

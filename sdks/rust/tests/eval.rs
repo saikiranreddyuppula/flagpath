@@ -46,7 +46,7 @@ fn evaluator_loads_when_wasm_present() {
         );
         return;
     }
-    let evaluator = flagstone_sdk::WasmEvaluator::from_path(&path);
+    let evaluator = flagpath_sdk::WasmEvaluator::from_path(&path);
     assert!(
         evaluator.is_ok(),
         "WASM should load when present: {:?}",
@@ -56,15 +56,15 @@ fn evaluator_loads_when_wasm_present() {
 
 #[test]
 fn client_construction_validates_api_key() {
-    let bad = flagstone_sdk::Client::new(flagstone_sdk::ClientOptions::new("bogus"));
+    let bad = flagpath_sdk::Client::new(flagpath_sdk::ClientOptions::new("bogus"));
     assert!(bad.is_err());
-    let good = flagstone_sdk::Client::new(flagstone_sdk::ClientOptions::new("flg_sk_abc"));
+    let good = flagpath_sdk::Client::new(flagpath_sdk::ClientOptions::new("flg_sk_abc"));
     assert!(good.is_ok());
 }
 
 #[test]
 fn structured_reason_round_trip() {
-    use flagstone_sdk::{EvalResult, Reason};
+    use flagpath_sdk::{EvalResult, Reason};
     // Canonical object form (the new shape produced by the WASM evaluator
     // and the Rust backend).
     let raw = r#"{"variant":"on","value":true,"reason":{"kind":"TARGETING_MATCH","rule_id":"r1"}}"#;

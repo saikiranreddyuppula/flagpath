@@ -1,4 +1,4 @@
-"""OpenFeature provider for Flagstone.
+"""OpenFeature provider for Flagpath.
 
 Tries to import the official ``openfeature`` SDK and subclass its
 ``AbstractProvider``. If the SDK is not installed, falls back to a duck-typed
@@ -45,14 +45,14 @@ try:  # pragma: no cover - exercised only when SDK installed
     from openfeature.provider import AbstractProvider, Metadata
     from openfeature.flag_evaluation import FlagResolutionDetails
 
-    class FlagstoneProvider(AbstractProvider):
+    class FlagpathProvider(AbstractProvider):
         """Real OpenFeature provider when openfeature-sdk is installed."""
 
         def __init__(self, client: Client) -> None:
             self._client = client
 
         def get_metadata(self) -> Metadata:
-            return Metadata(name="flagstone")
+            return Metadata(name="flagpath")
 
         def initialize(self, evaluation_context: Any = None) -> None:  # type: ignore[override]
             if not self._client._started:  # noqa: SLF001
@@ -103,12 +103,12 @@ try:  # pragma: no cover - exercised only when SDK installed
 
 except ImportError:  # SDK not installed - duck-typed fallback.
 
-    class FlagstoneProvider:  # type: ignore[no-redef]
+    class FlagpathProvider:  # type: ignore[no-redef]
         """Duck-typed OpenFeature provider; install ``openfeature-sdk`` for the real one."""
 
         def __init__(self, client: Client) -> None:
             self._client = client
-            self.metadata = {"name": "flagstone"}
+            self.metadata = {"name": "flagpath"}
 
         def initialize(self, evaluation_context: Any = None) -> None:
             if not self._client._started:  # noqa: SLF001

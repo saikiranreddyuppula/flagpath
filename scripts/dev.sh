@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Flagstone dev runner — single-port fullstack workflow.
+# Flagpath dev runner — single-port fullstack workflow.
 # Boots Vite (frontend) in the background and `cargo run` (backend) in the
 # foreground. The Rust backend reverse-proxies non-/api requests to Vite,
 # so you only ever point your browser at http://localhost:8080.
@@ -18,8 +18,8 @@ cleanup() {
 trap cleanup EXIT INT TERM
 
 # Start Vite in the background.
-echo "[flagstone] starting Vite on 127.0.0.1:5173"
-( cd frontend && npm run dev >/tmp/flagstone-vite.log 2>&1 ) &
+echo "[flagpath] starting Vite on 127.0.0.1:5173"
+( cd frontend && npm run dev >/tmp/flagpath-vite.log 2>&1 ) &
 VITE_PID=$!
 
 # Give Vite a moment to bind so the first request through the proxy works.
@@ -30,6 +30,6 @@ for i in $(seq 1 20); do
   sleep 0.25
 done
 
-echo "[flagstone] starting Rust backend on :8080 (FLAGSTONE_DEV=1)"
+echo "[flagpath] starting Rust backend on :8080 (FLAGPATH_DEV=1)"
 cd backend
-FLAGSTONE_DEV=1 cargo run
+FLAGPATH_DEV=1 cargo run

@@ -1,4 +1,4 @@
--- Flagstone observability migration (MySQL 8+).
+-- Flagpath observability migration (MySQL 8+).
 -- Adds per-variant rollup table and a downsampled exposures table. The
 -- `variant` rollup column on the existing `flag_eval_stats` is constrained to
 -- VARCHAR(64) so it can participate in the primary key if a follow-up

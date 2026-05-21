@@ -24,8 +24,8 @@ import { cn } from '@/lib/utils';
 
 import { LANGUAGES, renderSnippet, findLanguage } from './SdkSnippets';
 
-const STORAGE_KEY_LANG = 'flagstone-sdk-lang';
-const STORAGE_KEY_TAB = 'flagstone-sdk-tab';
+const STORAGE_KEY_LANG = 'flagpath-sdk-lang';
+const STORAGE_KEY_TAB = 'flagpath-sdk-tab';
 
 // Icon set: lucide-react has no per-language icons, so we use thematically
 // adjacent ones plus inline mono-text fallbacks for ones we deliberately want
@@ -195,7 +195,7 @@ export default function SdkSnippetDrawer({
             </div>
 
             <p className="text-xs text-muted-foreground">
-              Set <code className="font-mono">FLAGSTONE_SDK_KEY</code> to a key scoped to this
+              Set <code className="font-mono">FLAGPATH_SDK_KEY</code> to a key scoped to this
               environment — create one under <strong>API keys</strong>.
             </p>
           </div>

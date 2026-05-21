@@ -27,10 +27,10 @@ export class WasmEvaluator {
     this.exports = instance.exports;
     this.memory = this.exports.memory;
     if (!this.memory) {
-      throw new Error("flagstone core.wasm missing exported memory");
+      throw new Error("flagpath core.wasm missing exported memory");
     }
     if (typeof this.exports.alloc !== "function" || typeof this.exports.evaluate_call !== "function") {
-      throw new Error("flagstone core.wasm missing required exports (alloc / evaluate_call)");
+      throw new Error("flagpath core.wasm missing required exports (alloc / evaluate_call)");
     }
     if (typeof this.exports._start === "function") {
       try { this.exports._start(); } catch { /* ignore reactor */ }

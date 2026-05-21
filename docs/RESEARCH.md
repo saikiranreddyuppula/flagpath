@@ -1,6 +1,6 @@
-# Flagstone — Competitive Research & Feature Superset
+# Flagpath — Competitive Research & Feature Superset
 
-> Audience: PM agent + downstream build agents. Goal: make sure Flagstone matches every flag-management feature shipped by major vendors, then cut intelligently for MVP-1. Read [`CONTEXT.md`](../CONTEXT.md) before this; the architecture there is fixed and bounds what is achievable.
+> Audience: PM agent + downstream build agents. Goal: make sure Flagpath matches every flag-management feature shipped by major vendors, then cut intelligently for MVP-1. Read [`CONTEXT.md`](../CONTEXT.md) before this; the architecture there is fixed and bounds what is achievable.
 
 The seven products surveyed: **LaunchDarkly** (LD), **Unleash** (UL), **Flagsmith** (FS), **ConfigCat** (CC), **PostHog Feature Flags** (PH), **Statsig** (ST), **GrowthBook** (GB). Where one product calls a feature by a different name, the canonical name in the table is the most descriptive (e.g. "rule-set" rather than "activation strategy"); column note explains the mapping.
 
@@ -311,7 +311,7 @@ Unleash: <https://docs.getunleash.io/reference/projects>. Adds a "lifecycle" bad
 
 Flagsmith: <https://docs.flagsmith.com/managing-flags/core-management>. Cards-not-rows, less dense; we should pick rows.
 
-**Flagstone choice:** rows; one column per *opened* environment with a toggle pill that turns blue (slate/blue palette) when on. Tag filter chip row above the table. Search by key. "+ New flag" button top-right. Sticky header.
+**Flagpath choice:** rows; one column per *opened* environment with a toggle pill that turns blue (slate/blue palette) when on. Tag filter chip row above the table. Search by key. "+ New flag" button top-right. Sticky header.
 
 ### 4.2 Flag detail (targeting editor)
 
@@ -328,7 +328,7 @@ Unleash: <https://docs.getunleash.io/concepts/activation-strategies> (their mode
 
 ConfigCat: <https://configcat.com/docs/targeting/targeting-overview/> — flat list of `IF condition THEN value` rows; very approachable.
 
-**Flagstone choice:** copy LD layout. Default at bottom. Targeted users at top. Drag-reorder middle rules. Save bar with required reason input.
+**Flagpath choice:** copy LD layout. Default at bottom. Targeted users at top. Drag-reorder middle rules. Save bar with required reason input.
 
 ### 4.3 Segment editor
 
@@ -338,13 +338,13 @@ LD: <https://launchdarkly.com/docs/home/flags/segment-targeting>.
 
 Unleash: <https://docs.getunleash.io/concepts/segments>.
 
-**Flagstone choice:** identical condition editor, no member-count preview in MVP-1 (we don't store identities). Add it in MVP-2 if we add identity persistence.
+**Flagpath choice:** identical condition editor, no member-count preview in MVP-1 (we don't store identities). Add it in MVP-2 if we add identity persistence.
 
 ### 4.4 Environment switcher
 
 **Pattern:** dropdown in the top bar, with a coloured dot per env. Some (Flagsmith, ConfigCat) put the env switcher inline at the top of every flag's targeting card. LaunchDarkly's *opened environments* on the list view is the more powerful version.
 
-**Flagstone choice:** top-bar dropdown for the global selected env; on the flag list, additional pinned-env columns (LD-style). On the flag detail page, env tab strip *and* the global dropdown are in sync.
+**Flagpath choice:** top-bar dropdown for the global selected env; on the flag list, additional pinned-env columns (LD-style). On the flag detail page, env tab strip *and* the global dropdown are in sync.
 
 ### 4.5 Audit log
 
@@ -354,7 +354,7 @@ Filters: actor, resource type, resource ID, action, env, date range. Export CSV.
 
 LD: <https://launchdarkly.com/docs/api/audit-log>. Unleash: <https://docs.getunleash.io/reference/event-log>.
 
-**Flagstone choice:** list with avatar + summary, click to expand for JSON diff. Filter row at top. CSV export = MVP-2.
+**Flagpath choice:** list with avatar + summary, click to expand for JSON diff. Filter row at top. CSV export = MVP-2.
 
 ### 4.6 Approval / change-request flow
 
@@ -362,13 +362,13 @@ LD: <https://launchdarkly.com/docs/api/audit-log>. Unleash: <https://docs.getunl
 
 Unleash: <https://docs.getunleash.io/reference/change-requests>. LD: <https://docs.launchdarkly.com/home/feature-workflows/approvals>.
 
-**Flagstone choice:** model `ChangeRequest(id, flag_id, env_id, actor, reviewer, before_jsonb, after_jsonb, status[pending|approved|rejected], comments_jsonb, applied_at)`. UI banner + dedicated `/change-requests/:id` page.
+**Flagpath choice:** model `ChangeRequest(id, flag_id, env_id, actor, reviewer, before_jsonb, after_jsonb, status[pending|approved|rejected], comments_jsonb, applied_at)`. UI banner + dedicated `/change-requests/:id` page.
 
 ---
 
 ## 5. Risks & footguns
 
-Each entry: what can go wrong and how Flagstone should defuse it. These are domain pitfalls every vendor's eng blog warns about — we should bake the mitigations in from the start, not retrofit.
+Each entry: what can go wrong and how Flagpath should defuse it. These are domain pitfalls every vendor's eng blog warns about — we should bake the mitigations in from the start, not retrofit.
 
 1. **Bucketing reshuffle when weights change.** If a flag goes from `{A:50, B:50}` to `{A:60, B:40}`, naive bucketing reassigns ~10% of users from B to A *and* shifts boundaries for everyone. Mitigation: cumulative bucket boundaries from one end; users on `A` boundary stay on A. CONTEXT pins MurmurHash3 mod 10000 — good. Also, **never change `bucketBy` without warning the user**; it invalidates every assignment. Surface a confirm modal.
 
@@ -450,7 +450,7 @@ This section is the running gap-list between **what shipped in MVP-1** and **wha
 
 ### Integrations
 
-- 63. `[v2]` **Native Slack / Teams / Discord apps** that post into channels and accept slash commands (e.g. `/flagstone toggle dark-mode prod off`). We have webhooks today; that's the building block but not the integration.
+- 63. `[v2]` **Native Slack / Teams / Discord apps** that post into channels and accept slash commands (e.g. `/flagpath toggle dark-mode prod off`). We have webhooks today; that's the building block but not the integration.
 - 64. `[v2]` **Native ticket integrations** — Linear / Jira / GitHub. Attach a flag to a ticket; auto-close on archive.
 - 65. `[v2]` **Terraform provider** — power users expect at least one IaC option.
 - 66. `[v2]` **GraphQL API surface** alongside REST (already noted in §3 deferred).

@@ -1,6 +1,6 @@
 import { ConfigPoller } from "./config.js";
 import { WasmEvaluator, readWasmFromPath } from "./eval.js";
-import { FlagstoneStream } from "./stream.js";
+import { FlagpathStream } from "./stream.js";
 
 const FLUSH_AT_EVENTS = 100;
 const FLUSH_INTERVAL_MS = 30000;
@@ -112,16 +112,16 @@ export class Client {
     await this.poller.start();
     this._scheduleFlush();
     if (opts.stream) {
-      this.stream = new FlagstoneStream({
+      this.stream = new FlagpathStream({
         baseUrl: this.baseUrl,
         apiKey: this.apiKey,
         logger: this.logger,
         onChange: () => {
           this._refetchConfig().catch((err) =>
-            this.logger.warn?.(`flagstone: stream refetch failed: ${err}`),
+            this.logger.warn?.(`flagpath: stream refetch failed: ${err}`),
           );
         },
-        onError: (err) => this.logger.warn?.(`flagstone: stream error: ${err}`),
+        onError: (err) => this.logger.warn?.(`flagpath: stream error: ${err}`),
       });
       this.stream.open();
     }
@@ -169,7 +169,7 @@ export class Client {
   _scheduleFlush() {
     if (this.flushTimer) return;
     this.flushTimer = setInterval(() => {
-      this.flushEvents().catch((err) => this.logger.warn?.(`flagstone: flush err ${err}`));
+      this.flushEvents().catch((err) => this.logger.warn?.(`flagpath: flush err ${err}`));
     }, FLUSH_INTERVAL_MS);
     if (typeof this.flushTimer.unref === "function") this.flushTimer.unref();
   }
@@ -195,7 +195,7 @@ export class Client {
     try {
       result = this.evaluator.evaluate(this.ruleset, flagKey, context ?? {});
     } catch (err) {
-      this.logger.warn?.(`flagstone: eval error: ${err}`);
+      this.logger.warn?.(`flagpath: eval error: ${err}`);
       return { variant: "", value: null, reason: { kind: "ERROR", error_code: "EVAL_ERROR" } };
     }
     const reason = normalizeReason(result.reason);
@@ -248,7 +248,7 @@ export class Client {
     };
     this.eventBuffer.push(evt);
     if (this.eventBuffer.length >= FLUSH_AT_EVENTS) {
-      this.flushEvents().catch((err) => this.logger.warn?.(`flagstone: flush err ${err}`));
+      this.flushEvents().catch((err) => this.logger.warn?.(`flagpath: flush err ${err}`));
     }
   }
 
@@ -282,10 +282,10 @@ export class Client {
         body: JSON.stringify({ events: wire }),
       });
       if (!res.ok) {
-        this.logger.warn?.(`flagstone: events POST returned ${res.status}`);
+        this.logger.warn?.(`flagpath: events POST returned ${res.status}`);
       }
     } catch (err) {
-      this.logger.warn?.(`flagstone: events POST failed: ${err}`);
+      this.logger.warn?.(`flagpath: events POST failed: ${err}`);
       // best effort; drop the batch.
     }
   }

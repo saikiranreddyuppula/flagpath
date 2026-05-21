@@ -1,7 +1,7 @@
-package dev.flagstone.sdk.openfeature;
+package dev.flagpath.sdk.openfeature;
 
-import dev.flagstone.sdk.Client;
-import dev.flagstone.sdk.types.EvalResult;
+import dev.flagpath.sdk.Client;
+import dev.flagpath.sdk.types.EvalResult;
 import dev.openfeature.sdk.ErrorCode;
 import dev.openfeature.sdk.EvaluationContext;
 import dev.openfeature.sdk.FeatureProvider;
@@ -14,24 +14,24 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * OpenFeature provider for Flagstone. Compile-time dependency on
+ * OpenFeature provider for Flagpath. Compile-time dependency on
  * {@code dev.openfeature:sdk}.
  */
-public class FlagstoneProvider implements FeatureProvider {
+public class FlagpathProvider implements FeatureProvider {
 
     private final Client client;
 
-    public FlagstoneProvider(Client client) {
+    public FlagpathProvider(Client client) {
         this.client = client;
     }
 
     @Override
     public Metadata getMetadata() {
-        return () -> "flagstone";
+        return () -> "flagpath";
     }
 
     private static boolean isError(EvalResult r) {
-        return dev.flagstone.sdk.types.Reason.ERROR.equals(r.reason().kind());
+        return dev.flagpath.sdk.types.Reason.ERROR.equals(r.reason().kind());
     }
 
     private static String errorCodeOrGeneral(EvalResult r) {

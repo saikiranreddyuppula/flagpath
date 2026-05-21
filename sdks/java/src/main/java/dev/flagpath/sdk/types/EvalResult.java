@@ -1,4 +1,4 @@
-package dev.flagstone.sdk.types;
+package dev.flagpath.sdk.types;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -9,7 +9,7 @@ import java.util.Objects;
  * Result of a flag evaluation.
  *
  * <p>{@code reason} is a structured object whose wire shape matches the Rust
- * backend evaluator and every other Flagstone SDK exactly. See
+ * backend evaluator and every other Flagpath SDK exactly. See
  * {@link Reason}.
  */
 public final class EvalResult {

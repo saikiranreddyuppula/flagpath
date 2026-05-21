@@ -11,7 +11,7 @@
 //!
 //! Transitions emit an audit entry (`flag.stale_detected` / `flag.stale_cleared`).
 //! Threshold defaults to 30 days and can be overridden with
-//! `FLAGSTONE_STALE_THRESHOLD_DAYS`.
+//! `FLAGPATH_STALE_THRESHOLD_DAYS`.
 
 use std::time::Duration;
 
@@ -37,7 +37,7 @@ pub async fn run(state: AppState) {
 }
 
 fn threshold_days() -> i64 {
-    std::env::var("FLAGSTONE_STALE_THRESHOLD_DAYS")
+    std::env::var("FLAGPATH_STALE_THRESHOLD_DAYS")
         .ok()
         .and_then(|s| s.parse().ok())
         .filter(|d: &i64| *d > 0)

@@ -15,7 +15,7 @@ pub struct Ruleset {
 }
 
 /// Structured evaluation reason. Wire shape matches the Rust backend
-/// evaluator at `backend/src/evaluator/types.rs` and every other Flagstone
+/// evaluator at `backend/src/evaluator/types.rs` and every other Flagpath
 /// SDK so consumers see the same JSON regardless of evaluation path.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
 pub struct Reason {

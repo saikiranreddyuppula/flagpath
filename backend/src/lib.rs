@@ -1,4 +1,4 @@
-//! Flagstone backend library crate.
+//! Flagpath backend library crate.
 //!
 //! `main.rs` is a thin shell over this library; the bulk of behaviour lives
 //! here so the crate is testable end-to-end.

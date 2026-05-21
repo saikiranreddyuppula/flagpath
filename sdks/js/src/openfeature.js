@@ -2,11 +2,11 @@
 // surface area documented for @openfeature/server-sdk; it is duck-typed so
 // the SDK has no hard dependency on the OpenFeature package.
 
-export class FlagstoneProvider {
+export class FlagpathProvider {
   constructor(client) {
     if (!client) throw new Error("client required");
     this.client = client;
-    this.metadata = { name: "flagstone" };
+    this.metadata = { name: "flagpath" };
     this.runsOn = "server";
   }
 

@@ -36,7 +36,7 @@ export const useAuthStore = create(
       },
     }),
     {
-      name: 'flagstone-auth',
+      name: 'flagpath-auth',
       partialize: (s) => ({ token: s.token, user: s.user }),
     },
   ),

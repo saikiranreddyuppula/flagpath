@@ -1,4 +1,4 @@
-// Package core implements the canonical Flagstone flag evaluation algorithm.
+// Package core implements the canonical Flagpath flag evaluation algorithm.
 //
 // This package is the single source of truth for evaluation. It is consumed by:
 //   - The native Go SDK in sdks/go/

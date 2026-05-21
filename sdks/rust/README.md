@@ -1,13 +1,13 @@
-# flagstone-sdk (Rust)
+# flagpath-sdk (Rust)
 
-Rust SDK for [Flagstone](../../) feature flags. Loads the canonical evaluator
+Rust SDK for [Flagpath](../../) feature flags. Loads the canonical evaluator
 (`core.wasm`) via [`wasmtime`](https://wasmtime.dev) and evaluates locally.
 
 ## Install
 
 ```toml
 [dependencies]
-flagstone-sdk = "0.1"
+flagpath-sdk = "0.1"
 ```
 
 ## Usage
@@ -15,7 +15,7 @@ flagstone-sdk = "0.1"
 ```rust
 use std::sync::Arc;
 use std::time::Duration;
-use flagstone_sdk::{Client, ClientOptions, EvalContext};
+use flagpath_sdk::{Client, ClientOptions, EvalContext};
 use serde_json::json;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -30,7 +30,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let v = client.bool_variation("checkout-v2", &ctx, false);
     println!("{v}");
 
-    // Inspect the structured reason — same shape across every Flagstone SDK
+    // Inspect the structured reason — same shape across every Flagpath SDK
     // and the server-side /sdk/v1/evaluate endpoint.
     let detail = client.evaluate("checkout-v2", &ctx);
     println!("kind={} rule_id={:?}", detail.reason.kind, detail.reason.rule_id);
@@ -51,15 +51,15 @@ A first-party provider against the official
 
 ```toml
 [dependencies]
-flagstone-sdk = { version = "0.1", features = ["openfeature"] }
+flagpath-sdk = { version = "0.1", features = ["openfeature"] }
 open-feature  = "=0.2.5"
 tokio         = { version = "1", features = ["macros", "rt-multi-thread"] }
 ```
 
 ```rust,ignore
 use std::sync::Arc;
-use flagstone_sdk::{Client, ClientOptions};
-use flagstone_sdk::openfeature::FlagstoneProvider;
+use flagpath_sdk::{Client, ClientOptions};
+use flagpath_sdk::openfeature::FlagpathProvider;
 use open_feature::{EvaluationContext, OpenFeature};
 
 #[tokio::main]
@@ -68,7 +68,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     client.start()?;
 
     let mut api = OpenFeature::singleton_mut().await;
-    api.set_provider(FlagstoneProvider::new(Arc::clone(&client))).await;
+    api.set_provider(FlagpathProvider::new(Arc::clone(&client))).await;
     drop(api);
 
     let api = OpenFeature::singleton().await;
@@ -86,7 +86,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-Reason mapping (Flagstone -> OpenFeature `EvaluationReason`):
+Reason mapping (Flagpath -> OpenFeature `EvaluationReason`):
 `TARGETING_MATCH` -> `TargetingMatch`,
 `FALLTHROUGH` -> `Default`,
 `DISABLED` / `ARCHIVED` -> `Disabled`,

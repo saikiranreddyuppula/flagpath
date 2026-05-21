@@ -1,4 +1,4 @@
-package dev.flagstone.sdk;
+package dev.flagpath.sdk;
 
 import com.dylibso.chicory.log.SystemLogger;
 import com.dylibso.chicory.runtime.ExportFunction;
@@ -10,8 +10,8 @@ import com.dylibso.chicory.wasi.WasiOptions;
 import com.dylibso.chicory.wasi.WasiPreview1;
 import com.dylibso.chicory.wasm.types.Value;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import dev.flagstone.sdk.types.EvalResult;
-import dev.flagstone.sdk.types.Ruleset;
+import dev.flagpath.sdk.types.EvalResult;
+import dev.flagpath.sdk.types.Ruleset;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -97,7 +97,7 @@ public final class Eval {
             }
             return M.readValue(out, EvalResult.class);
         } catch (Exception e) {
-            throw new RuntimeException("flagstone evaluate failed: " + e.getMessage(), e);
+            throw new RuntimeException("flagpath evaluate failed: " + e.getMessage(), e);
         }
     }
 }

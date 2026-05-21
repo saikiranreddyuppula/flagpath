@@ -1,4 +1,4 @@
-"""Tests for the Flagstone Python Client. Mocks HTTP via ``responses``."""
+"""Tests for the Flagpath Python Client. Mocks HTTP via ``responses``."""
 from __future__ import annotations
 
 import json
@@ -19,14 +19,14 @@ HAVE_REQUESTS = _have("requests")
 
 
 def test_rejects_invalid_api_key() -> None:
-    from flagstone import Client
+    from flagpath import Client
 
     with pytest.raises(ValueError):
-        Client(api_key="not-a-flagstone-key")
+        Client(api_key="not-a-flagpath-key")
 
 
 def test_accepts_valid_api_keys() -> None:
-    from flagstone import Client
+    from flagpath import Client
 
     Client(api_key="flg_sk_abc")
     Client(api_key="flg_ck_abc")
@@ -40,7 +40,7 @@ def test_accepts_valid_api_keys() -> None:
 def test_fetch_config_sets_etag_and_ruleset() -> None:
     import responses
     import requests
-    from flagstone import Client
+    from flagpath import Client
 
     @responses.activate
     def _run() -> None:
@@ -67,7 +67,7 @@ def test_fetch_config_sets_etag_and_ruleset() -> None:
 def test_fetch_config_handles_304() -> None:
     import responses
     import requests
-    from flagstone import Client
+    from flagpath import Client
 
     @responses.activate
     def _run() -> None:

@@ -1,4 +1,4 @@
-"""Flagstone Python client."""
+"""Flagpath Python client."""
 from __future__ import annotations
 
 import json
@@ -22,7 +22,7 @@ class Reason:
     """Structured evaluation reason.
 
     The wire shape (kind / rule_id / prerequisite_flag / prerequisite_variant /
-    error_code) matches the Rust backend evaluator and every other Flagstone
+    error_code) matches the Rust backend evaluator and every other Flagpath
     SDK so consumers see the same JSON regardless of evaluation path.
     """
 
@@ -103,12 +103,12 @@ class Client:
             or api_key.startswith("flg_dk_")
         ):
             raise ValueError(
-                "api_key must be a Flagstone key (flg_sk_, flg_ck_, flg_dk_ prefix)"
+                "api_key must be a Flagpath key (flg_sk_, flg_ck_, flg_dk_ prefix)"
             )
         self.api_key = api_key
         self.base_url = base_url.rstrip("/")
         self.poll_interval_seconds = poll_interval_seconds
-        self.logger = logger or logging.getLogger("flagstone")
+        self.logger = logger or logging.getLogger("flagpath")
         self._session = http_session
         self._wasm_path = Path(wasm_path) if wasm_path else None
 
@@ -136,11 +136,11 @@ class Client:
         self._evaluator.load(path)
         self._fetch_config()
         self._poll_thread = threading.Thread(
-            target=self._poll_loop, name="flagstone-poll", daemon=True
+            target=self._poll_loop, name="flagpath-poll", daemon=True
         )
         self._poll_thread.start()
         self._flush_thread = threading.Thread(
-            target=self._flush_loop, name="flagstone-flush", daemon=True
+            target=self._flush_loop, name="flagpath-flush", daemon=True
         )
         self._flush_thread.start()
         self._started = True
@@ -173,13 +173,13 @@ class Client:
         try:
             res = sess.get(url, headers=headers, timeout=10)
         except Exception as exc:
-            self.logger.warning("flagstone: config fetch failed: %s", exc)
+            self.logger.warning("flagpath: config fetch failed: %s", exc)
             return False
         if res.status_code == 304:
             return False
         if res.status_code >= 400:
             self.logger.warning(
-                "flagstone: config fetch returned %s", res.status_code
+                "flagpath: config fetch returned %s", res.status_code
             )
             return False
         etag = res.headers.get("etag") or res.headers.get("ETag")
@@ -188,7 +188,7 @@ class Client:
         try:
             self._ruleset = res.json()
         except json.JSONDecodeError as exc:
-            self.logger.warning("flagstone: bad config JSON: %s", exc)
+            self.logger.warning("flagpath: bad config JSON: %s", exc)
             return False
         return True
 
@@ -197,7 +197,7 @@ class Client:
             try:
                 self._fetch_config()
             except Exception as exc:  # pragma: no cover - defensive
-                self.logger.warning("flagstone: poll error: %s", exc)
+                self.logger.warning("flagpath: poll error: %s", exc)
 
     # ---- evaluation ----------------------------------------------------
 
@@ -213,7 +213,7 @@ class Client:
         try:
             r = self._evaluator.evaluate(self._ruleset, flag_key, context or {})
         except Exception as exc:
-            self.logger.warning("flagstone: eval failed: %s", exc)
+            self.logger.warning("flagpath: eval failed: %s", exc)
             return EvalResult(
                 variant="",
                 value=None,
@@ -291,5 +291,5 @@ class Client:
                 timeout=10,
             )
         except Exception as exc:
-            self.logger.warning("flagstone: events POST failed: %s", exc)
+            self.logger.warning("flagpath: events POST failed: %s", exc)
             # batch is dropped; analytics are best-effort.

@@ -1,19 +1,19 @@
-// Package flagstone is the native Go SDK for Flagstone.
+// Package flagpath is the native Go SDK for Flagpath.
 //
 // Typical usage:
 //
-//	client := flagstone.NewClient(flagstone.Options{
+//	client := flagpath.NewClient(flagpath.Options{
 //	    APIKey:  "flg_sk_...",
-//	    BaseURL: "https://flagstone.example.com",
+//	    BaseURL: "https://flagpath.example.com",
 //	})
 //	if err := client.Start(context.Background()); err != nil { panic(err) }
 //	defer client.Stop(context.Background())
 //
-//	on := client.BoolVariation("checkout-v2", flagstone.EvalContext{"userId": "u_42"}, false)
+//	on := client.BoolVariation("checkout-v2", flagpath.EvalContext{"userId": "u_42"}, false)
 //
 // The client polls /api/v1/sdk/v1/config every PollIntervalSeconds and caches
 // the ruleset in memory; evaluation is local and synchronous.
-package flagstone
+package flagpath
 
 import (
 	"bytes"
@@ -28,7 +28,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	core "github.com/flagstone-dev/flagstone/sdks/core-go"
+	core "github.com/saikiranreddyuppula/flagpath/sdks/core-go"
 )
 
 // EvalContext is re-exported so callers don't need to import core-go directly.
@@ -40,14 +40,14 @@ type EvalResult = core.EvalResult
 // Reason is the structured evaluation reason re-exported from core-go.
 //
 // Reason.Kind matches the OpenFeature-canonical vocabulary used by all
-// Flagstone SDKs: "TARGETING_MATCH", "FALLTHROUGH", "DISABLED", "ARCHIVED",
+// Flagpath SDKs: "TARGETING_MATCH", "FALLTHROUGH", "DISABLED", "ARCHIVED",
 // "PREREQUISITE_FAILED", "PREREQUISITE_CYCLE", "ERROR".
 type Reason = core.Reason
 
 // Options configures a Client.
 type Options struct {
 	APIKey              string        // required, e.g. "flg_sk_..."
-	BaseURL             string        // required, e.g. "https://flagstone.example.com"
+	BaseURL             string        // required, e.g. "https://flagpath.example.com"
 	PollIntervalSeconds int           // default 30
 	HTTPTimeout         time.Duration // default 10s
 	HTTPClient          *http.Client  // optional override
@@ -116,10 +116,10 @@ func NewClient(opts Options) *Client {
 // caller may decide whether to retry or proceed with no flags loaded.
 func (c *Client) Start(ctx context.Context) error {
 	if c.opts.APIKey == "" {
-		return errors.New("flagstone: APIKey is required")
+		return errors.New("flagpath: APIKey is required")
 	}
 	if c.opts.BaseURL == "" {
-		return errors.New("flagstone: BaseURL is required")
+		return errors.New("flagpath: BaseURL is required")
 	}
 	if err := c.fetchOnce(ctx); err != nil {
 		return err
@@ -172,7 +172,7 @@ func (c *Client) fetchOnce(ctx context.Context) error {
 	case http.StatusOK:
 		// fall through
 	default:
-		return fmt.Errorf("flagstone: config fetch returned %d", resp.StatusCode)
+		return fmt.Errorf("flagpath: config fetch returned %d", resp.StatusCode)
 	}
 
 	body, err := io.ReadAll(resp.Body)
@@ -181,7 +181,7 @@ func (c *Client) fetchOnce(ctx context.Context) error {
 	}
 	var rs core.Ruleset
 	if err := json.Unmarshal(body, &rs); err != nil {
-		return fmt.Errorf("flagstone: decoding config: %w", err)
+		return fmt.Errorf("flagpath: decoding config: %w", err)
 	}
 	rs.Index()
 
@@ -202,7 +202,7 @@ func (c *Client) pollLoop(ctx context.Context) {
 			return
 		case <-tick.C:
 			if err := c.fetchOnce(ctx); err != nil {
-				c.logger.Printf("flagstone: poll error: %v", err)
+				c.logger.Printf("flagpath: poll error: %v", err)
 			}
 		}
 	}
@@ -217,7 +217,7 @@ func (c *Client) flushLoop(ctx context.Context) {
 			return
 		case <-tick.C:
 			if err := c.flushEvents(ctx); err != nil {
-				c.logger.Printf("flagstone: flush error: %v", err)
+				c.logger.Printf("flagpath: flush error: %v", err)
 			}
 		}
 	}

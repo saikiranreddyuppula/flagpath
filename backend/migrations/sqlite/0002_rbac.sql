@@ -1,4 +1,4 @@
--- Flagstone RBAC migration (SQLite).
+-- Flagpath RBAC migration (SQLite).
 -- Adds custom roles, per-user role membership, soft-deactivate flag on users,
 -- and per-API-key scopes. See docs/RBAC_SPEC.md.
 

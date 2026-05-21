@@ -1,4 +1,4 @@
-package dev.flagstone.sdk.types;
+package dev.flagpath.sdk.types;
 
 import com.fasterxml.jackson.databind.JsonNode;
 
@@ -9,7 +9,7 @@ import java.util.Objects;
  *
  * <p>The wire shape (kind / rule_id / prerequisite_flag / prerequisite_variant
  * / error_code) matches the Rust backend evaluator at
- * {@code backend/src/evaluator/types.rs} and every other Flagstone SDK so
+ * {@code backend/src/evaluator/types.rs} and every other Flagpath SDK so
  * consumers see the same JSON regardless of evaluation path.
  */
 public final class Reason {

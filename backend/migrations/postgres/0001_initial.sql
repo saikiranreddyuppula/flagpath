@@ -1,4 +1,4 @@
--- Flagstone initial schema (PostgreSQL).
+-- Flagpath initial schema (PostgreSQL).
 -- All ids are TEXT (UUID v4 string). JSON-shaped columns are stored as TEXT for
 -- portability with sqlx::Any (the application layer (de)serialises). Timestamps
 -- are stored as TEXT (ISO-8601 UTC) for the same reason — sqlx::Any does not

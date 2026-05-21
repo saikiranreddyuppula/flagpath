@@ -1,4 +1,4 @@
-package dev.flagstone.sdk;
+package dev.flagpath.sdk;
 
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
@@ -28,7 +28,7 @@ class EvalTest {
     @Test
     void clientRejectsBadApiKey() {
         Client.Options opts = new Client.Options();
-        opts.apiKey = "not-a-flagstone-key";
+        opts.apiKey = "not-a-flagpath-key";
         assertThrows(IllegalArgumentException.class, () -> new Client(opts));
     }
 

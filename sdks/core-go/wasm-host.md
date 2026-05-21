@@ -87,7 +87,7 @@ them. Failing to `dealloc` is a leak, not a crash.
 The module installs one global function on `globalThis`:
 
 ```js
-globalThis.flagstoneEvaluate(rulesetJson: string, flagKey: string, contextJson: string) -> string
+globalThis.flagpathEvaluate(rulesetJson: string, flagKey: string, contextJson: string) -> string
 ```
 
 Three string arguments: the ruleset JSON, the flag key, and the context JSON.
@@ -99,9 +99,9 @@ Returns one JSON string matching `EvalResult`.
 import "./wasm_exec.js";              // ships with Go; copy from $(go env GOROOT)/misc/wasm/wasm_exec.js
 const go = new Go();
 const result = await WebAssembly.instantiateStreaming(fetch("/core.wasm"), go.importObject);
-go.run(result.instance);              // installs `flagstoneEvaluate`
+go.run(result.instance);              // installs `flagpathEvaluate`
 
-const out = JSON.parse(globalThis.flagstoneEvaluate(rulesetJson, "checkout-v2", '{"userId":"u_42"}'));
+const out = JSON.parse(globalThis.flagpathEvaluate(rulesetJson, "checkout-v2", '{"userId":"u_42"}'));
 // out = { flag_key, variant, value, reason, flag_version }
 ```
 

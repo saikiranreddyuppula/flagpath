@@ -31,7 +31,7 @@ impl Config {
     pub fn from_env() -> anyhow::Result<Self> {
         let bind_addr = std::env::var("BIND_ADDR").unwrap_or_else(|_| "0.0.0.0:8080".into());
         let database_url = std::env::var("DATABASE_URL")
-            .unwrap_or_else(|_| "sqlite://flagstone.db?mode=rwc".into());
+            .unwrap_or_else(|_| "sqlite://flagpath.db?mode=rwc".into());
         let jwt_secret = resolve_jwt_secret()?;
         let jwt_ttl_hours: i64 = std::env::var("JWT_TTL_HOURS")
             .ok()
@@ -49,9 +49,9 @@ impl Config {
         let log_filter = std::env::var("RUST_LOG")
             .unwrap_or_else(|_| "info,sqlx=warn,hyper=warn".into());
 
-        let dev = parse_bool(&std::env::var("FLAGSTONE_DEV").unwrap_or_default());
+        let dev = parse_bool(&std::env::var("FLAGPATH_DEV").unwrap_or_default());
         let vite_url =
-            std::env::var("FLAGSTONE_VITE_URL").unwrap_or_else(|_| "http://127.0.0.1:5173".into());
+            std::env::var("FLAGPATH_VITE_URL").unwrap_or_else(|_| "http://127.0.0.1:5173".into());
 
         let sdk_rate_limit_rps: u32 = std::env::var("SDK_RATE_LIMIT_RPS")
             .ok()
@@ -95,7 +95,7 @@ fn parse_bool(v: &str) -> bool {
     )
 }
 
-/// JWT secret resolution: env var first, else read/create `.flagstone-jwt-secret`
+/// JWT secret resolution: env var first, else read/create `.flagpath-jwt-secret`
 /// in the current working directory. Per DECISIONS.md, log a WARN once when we
 /// auto-generate so operators understand the implication for multi-node deploys.
 fn resolve_jwt_secret() -> anyhow::Result<String> {
@@ -104,7 +104,7 @@ fn resolve_jwt_secret() -> anyhow::Result<String> {
             return Ok(s);
         }
     }
-    let path = Path::new(".flagstone-jwt-secret");
+    let path = Path::new(".flagpath-jwt-secret");
     if path.exists() {
         let s = std::fs::read_to_string(path)?;
         let trimmed = s.trim().to_string();

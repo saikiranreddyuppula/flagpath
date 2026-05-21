@@ -1,4 +1,4 @@
-# Flagstone UAT Report — 2026-05-08
+# Flagpath UAT Report — 2026-05-08
 
 ## Summary
 
@@ -6,11 +6,11 @@ Of the 89 feature checklist items, **80 PASS** and **9 FAIL** (89.9% pass rate);
 
 ## Environment
 
-- **Backend**: current main, debug build (release build broken — see Bug #0). Binary at `backend/target/debug/flagstone`.
-- **Frontend**: built dist, `index.html` SHA-256 = `432776a22f911e8c3527cacd6645550647ca9a05a6efb38420b7739192839b67`. Bundle: `index-Br-HoPaL.js`, `index-CYblwu20.css`. Served by `vite preview` on `:5173`; backend reverse-proxies `/` → `:5173` via `FLAGSTONE_DEV=1`.
+- **Backend**: current main, debug build (release build broken — see Bug #0). Binary at `backend/target/debug/flagpath`.
+- **Frontend**: built dist, `index.html` SHA-256 = `432776a22f911e8c3527cacd6645550647ca9a05a6efb38420b7739192839b67`. Bundle: `index-Br-HoPaL.js`, `index-CYblwu20.css`. Served by `vite preview` on `:5173`; backend reverse-proxies `/` → `:5173` via `FLAGPATH_DEV=1`.
 - **SDK Core (Go)**: `go test ./...` passes — 20 tests across `MurmurHash3Vectors`, `BucketRange`, `SimpleBoolToggle*`, `DefaultVariantOverride`, `FlagNotFound`, `Archived`, `PercentageRolloutDistribution`, `PercentageRolloutDeterminism`, `SegmentMatch`, `Prerequisite*`, `AllOperators`, `InSegmentRecursionCycleSafe`, `JSONUnmarshal*`, `EvaluateJSONRoundTrip`, `RuleOrderRespected`, `WeightedRolloutSplits90_10`. `cmd/wasm` has no test files (compile-only target).
-- **Boot time**: ~0.20s from process start to "Flagstone listening" (sub-second; well within the 1s NFR).
-- **DB**: SQLite at `/tmp/flagstone-uat.db`, fresh per run. Migrations apply cleanly.
+- **Boot time**: ~0.20s from process start to "Flagpath listening" (sub-second; well within the 1s NFR).
+- **DB**: SQLite at `/tmp/flagpath-uat.db`, fresh per run. Migrations apply cleanly.
 
 ## Results table
 
@@ -84,14 +84,14 @@ Of the 89 feature checklist items, **80 PASS** and **9 FAIL** (89.9% pass rate);
 | F-66  | Server-side eval uses same WASM engine as SDKs                    | PASS   | Backend has the `wasmtime` dep and the `wasm` cargo feature; `core-go/cmd/wasm` exists; `/sdk/v1/evaluate` returns 200 and the WASM-backed SDKs (Python/Java/Rust use `core.wasm` via wasmtime) share the same algorithm. |
 | F-67  | Webhooks CRUD (admin)                                             | PASS   | Create/list/update/delete all work. **Spec deviation**: the spec puts the routes at `/api/v1/webhooks` (with optional `project_id` filter), but they are actually mounted at `/api/v1/projects/:id/webhooks` for create+list (PATCH/DELETE are still at `/webhooks/:id`). Member-create returns 401 (no token issue) — admin-only is enforced. |
 | F-68  | Event filter; project filter                                      | PASS   | `events:["flag.created"]` is stored verbatim; `project_id` is recorded. |
-| F-69  | HMAC-SHA256 signature header X-Flagstone-Signature                | FAIL   | Header is present but in **Stripe-style** format `t=<unix>,v1=<hex>` rather than the spec's `sha256=<hex>`. The signed value isn't a plain HMAC of the body either — the leading `t=` timestamp is included. Consumers following the spec will reject these. |
+| F-69  | HMAC-SHA256 signature header X-Flagpath-Signature                | FAIL   | Header is present but in **Stripe-style** format `t=<unix>,v1=<hex>` rather than the spec's `sha256=<hex>`. The signed value isn't a plain HMAC of the body either — the leading `t=` timestamp is included. Consumers following the spec will reject these. |
 | F-70  | Retry policy 1s/5s/30s/2m/10m, auto-disable                       | FAIL   | `webhook_dispatcher.rs:16` defines `MAX_ATTEMPTS = 3`; spec calls for 5 attempts at 1s/5s/30s/2m/10m. The first 2 retries do happen, but the chain is shorter than required and "permanent failure → auto-disable webhook with last_error" was not observed within the test window. |
 | F-71  | Audit log appended on every write                                 | PASS   | 50+ entries present after the test run. |
 | F-72  | Audit filters (project, env, actor, action, time, cursor)         | PASS   | `project_id`, `action`, `limit` all work; `next_cursor` returned on paginated GETs. |
 | F-73  | Audit records before/after diff                                   | PASS   | `flag.toggle` audit row's `payload` carries `before` and `after`. |
 | F-74  | PATCH /auth/me updates display name + theme                       | PASS   | Both fields persist. |
 | F-75  | Theme persisted server-side per user                              | PASS   | Re-login reflects `theme:"dark"`. |
-| F-76  | JS/Python/Java/Rust/Go SDK each expose an OpenFeature Provider    | FAIL   | JS (`sdks/js/src/openfeature.js`), Python (`flagstone/openfeature.py`), Java (`FlagstoneProvider.java`), Go (`openfeature_provider.go`) all expose a Provider. **Rust** does not — the README says wiring it in is "mechanical… when the crate stabilises", and only a `openfeature = []` Cargo feature flag (empty) hints at it. Methods are LaunchDarkly-style (`bool_variation` etc.), not the OpenFeature `FeatureProvider` trait. |
+| F-76  | JS/Python/Java/Rust/Go SDK each expose an OpenFeature Provider    | FAIL   | JS (`sdks/js/src/openfeature.js`), Python (`flagpath/openfeature.py`), Java (`FlagpathProvider.java`), Go (`openfeature_provider.go`) all expose a Provider. **Rust** does not — the README says wiring it in is "mechanical… when the crate stabilises", and only a `openfeature = []` Cargo feature flag (empty) hints at it. Methods are LaunchDarkly-style (`bool_variation` etc.), not the OpenFeature `FeatureProvider` trait. |
 | F-77  | Standard methods getBoolean/String/Number/Object                  | PASS   | The four shapes are present in JS/Python/Java/Go provider implementations. |
 | F-78  | Returns OpenFeature EvaluationDetails                             | PASS   | `EvaluationDetails`/`ResolutionDetails`/`FlagEvaluationDetails` referenced in JS, Python, Java, and Go SDK sources. |
 | F-79  | Login page                                                        | PASS   | `/login` renders email + password + Sign in button. |
@@ -160,7 +160,7 @@ Of the 89 feature checklist items, **80 PASS** and **9 FAIL** (89.9% pass rate);
 
 ## Verdict
 
-**Ship after fixing 6 highs and the release-build blocker.** The product is functionally complete for ~90% of the checklist and the four critical end-to-end flows work, but the release binary cannot be built today (Bug #1), the bootstrap password is not enforced as one-time (Bug #2), credential-stuffing protection is missing (Bug #3), webhook delivery is not spec-compliant in either signature format or retry chain (Bugs #4–5), and `DELETE /flags/:id` is a soft-delete masquerading as the spec's hard-delete (Bug #6). Address those, plus the smaller `FALLTHROUGH` reason / Rust OpenFeature provider / project-overview UI gaps, and Flagstone is ready to ship.
+**Ship after fixing 6 highs and the release-build blocker.** The product is functionally complete for ~90% of the checklist and the four critical end-to-end flows work, but the release binary cannot be built today (Bug #1), the bootstrap password is not enforced as one-time (Bug #2), credential-stuffing protection is missing (Bug #3), webhook delivery is not spec-compliant in either signature format or retry chain (Bugs #4–5), and `DELETE /flags/:id` is a soft-delete masquerading as the spec's hard-delete (Bug #6). Address those, plus the smaller `FALLTHROUGH` reason / Rust OpenFeature provider / project-overview UI gaps, and Flagpath is ready to ship.
 
 ---
 
@@ -173,7 +173,7 @@ The following items were addressed after this report was written. **120/120 API 
 | **Bug #1** (release build broken) | Dropped the `compression` feature from `rust-embed` so `$CARGO_MANIFEST_DIR/../frontend/dist` is accepted; release binary now compiles. | `backend/Cargo.toml` |
 | **Bug #2** (must-change-password not enforced) | Added a JWT-middleware gate that 403s every non-`/auth/{me,change-password,logout}` route while `user.must_change_password` is true. Test suites perform the rotation in their global setup. | `backend/src/middleware/auth_jwt.rs`, `tests/api/setup/global.js`, `tests/api/specs/pending-changes.test.js` |
 | **Bug #3** (credential stuffing) | Per-email throttle (30/min) + per-IP throttle (60/min, via `ConnectInfo<SocketAddr>`). Either dimension trips → 429 with `Retry-After` and `details.retry_after_seconds`. Test helpers cache the admin token to stay under the limit. | `backend/src/api/auth.rs`, `backend/src/main.rs`, `tests/api/setup/api.js`, `tests/e2e/helpers/api.js` |
-| **Bugs #4 & #5** (webhook signature + retries) | Primary `X-Flagstone-Signature: sha256=<hex>` header per spec; timestamp moved to `X-Flagstone-Timestamp`. Retry policy now 5 attempts at 1 s / 5 s / 30 s / 2 m. Webhook is auto-disabled after permanent failure. | `backend/src/tasks/webhook_dispatcher.rs` |
+| **Bugs #4 & #5** (webhook signature + retries) | Primary `X-Flagpath-Signature: sha256=<hex>` header per spec; timestamp moved to `X-Flagpath-Timestamp`. Retry policy now 5 attempts at 1 s / 5 s / 30 s / 2 m. Webhook is auto-disabled after permanent failure. | `backend/src/tasks/webhook_dispatcher.rs` |
 | **F-65** (`FALLTHROUGH` reason never produced) | Rust evaluator now emits `EvalReason::kind("FALLTHROUGH")` for the no-rule-matched path. Tests updated. (Go SDK colon-string vocabulary alignment is tracked separately as Tick 6.) | `backend/src/evaluator/mod.rs`, `tests/api/specs/sdk-evaluate.test.js` |
 | **F-67** (frontend webhooks routed wrong) | Frontend list/create now hit `/projects/:projectKey/webhooks`; backend handlers resolve project-id-or-key like every other resource. | `frontend/src/lib/queries-admin.js`, `backend/src/api/webhooks.rs` |
 | **F-69 / F-70** (signature header / retry policy) | Covered above by Bugs #4 & #5. |

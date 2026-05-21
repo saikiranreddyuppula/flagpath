@@ -1,7 +1,7 @@
 {
-  "name": "@flagstone/sdk",
+  "name": "@flagpath/sdk",
   "version": "0.1.0",
-  "description": "Flagstone feature flag SDK for JavaScript (browser and Node).",
+  "description": "Flagpath feature flag SDK for JavaScript (browser and Node).",
   "type": "module",
   "license": "Apache-2.0",
   "main": "./src/index.js",

@@ -1,4 +1,4 @@
--- Flagstone experimentation tables (PostgreSQL).
+-- Flagpath experimentation tables (PostgreSQL).
 -- Mirrors the SQLite shape; sqlx::Any decodes everything via TEXT/INTEGER.
 
 CREATE TABLE experiment_groups (

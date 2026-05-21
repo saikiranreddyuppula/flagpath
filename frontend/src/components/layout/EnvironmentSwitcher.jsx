@@ -6,7 +6,7 @@ import { apiFetch } from '@/lib/api';
 
 export default function EnvironmentSwitcher() {
   const { projectKey } = useParams();
-  const [selected, setSelected] = useState(() => localStorage.getItem('flagstone-env') || 'prod');
+  const [selected, setSelected] = useState(() => localStorage.getItem('flagpath-env') || 'prod');
 
   const projectsQ = useQuery({
     queryKey: ['projects'],
@@ -36,7 +36,7 @@ export default function EnvironmentSwitcher() {
 
   function handleChange(v) {
     setSelected(v);
-    localStorage.setItem('flagstone-env', v);
+    localStorage.setItem('flagpath-env', v);
   }
 
   if (!projectKey) return null;

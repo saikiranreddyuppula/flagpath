@@ -176,7 +176,7 @@ export default function CreateWebhookDialog({
                 autoFocus
                 value={url}
                 onChange={(e) => setUrl(e.target.value)}
-                placeholder="https://hooks.example.com/flagstone"
+                placeholder="https://hooks.example.com/flagpath"
                 className="font-mono text-xs"
               />
               {insecure && (
@@ -242,7 +242,7 @@ export default function CreateWebhookDialog({
         open={!!revealSecret}
         secret={revealSecret}
         title="Webhook secret — copy it now"
-        description="Use this to verify the X-Flagstone-Signature header on incoming deliveries."
+        description="Use this to verify the X-Flagpath-Signature header on incoming deliveries."
         dismissLabel="I've saved it"
         onClose={() => setRevealSecret(null)}
       />

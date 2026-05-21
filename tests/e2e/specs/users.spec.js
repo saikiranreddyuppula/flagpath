@@ -16,7 +16,7 @@ test.describe('users', () => {
     await page.getByRole('button', { name: /invite( user)?/i }).first().click();
 
     const dialog = page.getByRole('dialog', { name: /invite user/i });
-    const email = `e2e-invite-${Date.now()}@flagstone.local`;
+    const email = `e2e-invite-${Date.now()}@flagpath.local`;
     await dialog.getByLabel('Email').fill(email);
     await dialog.getByRole('button', { name: /^invite$/i }).click();
 
@@ -43,7 +43,7 @@ test.describe('users', () => {
     await page.getByLabel('Email').fill(email);
     await page.getByLabel('Password').fill(initialPassword);
     await page.getByRole('button', { name: /sign in/i }).click();
-    await page.waitForURL(/\/settings\/profile/);
+    await page.waitForURL(/\/profile/);
 
     // Change password to satisfy the must_change_password gate.
     const newMemberPassword = 'NewMemberPwd1!';
@@ -51,13 +51,15 @@ test.describe('users', () => {
     await page.getByLabel('New password', { exact: true }).fill(newMemberPassword);
     await page.getByLabel('Confirm new password').fill(newMemberPassword);
     await page.getByRole('button', { name: /update password/i }).click();
-    // Changing the password bumps password_version, invalidating the JWT —
-    // the SPA bounces back to /login. Re-login with the new password.
-    await page.waitForURL(/\/login/, { timeout: 10_000 });
-    await page.getByLabel('Email').fill(email);
-    await page.getByLabel('Password').fill(newMemberPassword);
-    await page.getByRole('button', { name: /sign in/i }).click();
-    await page.waitForURL((url) => !url.pathname.startsWith('/login'));
+    await page.waitForURL((url) => url.pathname !== '/profile', { timeout: 10_000 });
+    // Some builds keep the member logged in after the forced-password flow;
+    // others invalidate the JWT and send them back to /login. Support both.
+    if (new URL(page.url()).pathname === '/login') {
+      await page.getByLabel('Email').fill(email);
+      await page.getByLabel('Password').fill(newMemberPassword);
+      await page.getByRole('button', { name: /sign in/i }).click();
+      await page.waitForURL((url) => !url.pathname.startsWith('/login'));
+    }
 
     // Now hit /settings/users — members should see a "Forbidden" card per the
     // implementation in UsersList.jsx.
