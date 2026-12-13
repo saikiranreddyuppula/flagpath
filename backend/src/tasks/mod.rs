@@ -9,8 +9,6 @@ pub mod scheduled_rollouts;
 pub mod stale_flag_detection;
 pub mod webhook_dispatcher;
 
-use sqlx::Row;
-
 use crate::db::DbPool;
 use crate::models::{Role, UserRole};
 use crate::state::AppState;
@@ -76,11 +74,11 @@ pub async fn backfill_user_roles(db: &DbPool) -> anyhow::Result<()> {
     let admin_role = Role::get_by_key(db, "admin").await?;
     let editor_role = Role::get_by_key(db, "editor").await?;
 
-    let rows = sqlx::query(
+    let rows = db.query(
         "SELECT u.id AS id, u.role AS role FROM users u \
          WHERE NOT EXISTS (SELECT 1 FROM user_roles ur WHERE ur.user_id = u.id)",
     )
-    .fetch_all(&**db)
+    .fetch_all()
     .await?;
 
     for row in rows {
@@ -101,9 +99,8 @@ pub async fn backfill_user_roles(db: &DbPool) -> anyhow::Result<()> {
 /// Idempotent default-project bootstrap (CONTEXT.md §"Auth bootstrap" + S-PRJ-1).
 /// Creates `default` project + `dev/staging/prod` envs if no projects exist.
 pub async fn seed_defaults(state: AppState) {
-    use sqlx::Row;
-    let row = sqlx::query("SELECT COUNT(*) AS c FROM projects")
-        .fetch_one(&**state.db())
+    let row = state.db().query("SELECT COUNT(*) AS c FROM projects")
+        .fetch_one()
         .await;
     let count: i64 = match row {
         Ok(r) => r.try_get("c").unwrap_or(0),
@@ -117,7 +114,7 @@ pub async fn seed_defaults(state: AppState) {
     }
     let id = crate::models::new_id();
     let now = crate::models::now_iso();
-    let res = sqlx::query(
+    let res = state.db().query(
         "INSERT INTO projects (id, key, name, description, created_at) VALUES (?, ?, ?, ?, ?)",
     )
     .bind(&id)
@@ -125,7 +122,7 @@ pub async fn seed_defaults(state: AppState) {
     .bind("Default")
     .bind(Option::<String>::None)
     .bind(&now)
-    .execute(&**state.db())
+    .execute()
     .await;
     if let Err(e) = res {
         tracing::error!(error = %e, "seed_defaults: project insert failed");
@@ -137,9 +134,9 @@ pub async fn seed_defaults(state: AppState) {
         ("prod", "Production", "#ef4444", 2_i64),
     ];
     for (key, name, color, sort) in envs {
-        let _ = sqlx::query(
+        let _ = state.db().query(
             "INSERT INTO environments (id, project_id, key, name, color, require_approval, sort_order, created_at) \
-             VALUES (?, ?, ?, ?, ?, 0, ?, ?)",
+             VALUES (?, ?, ?, ?, ?, FALSE, ?, ?)",
         )
         .bind(crate::models::new_id())
         .bind(&id)
@@ -148,7 +145,7 @@ pub async fn seed_defaults(state: AppState) {
         .bind(color)
         .bind(sort)
         .bind(&now)
-        .execute(&**state.db())
+        .execute()
         .await;
     }
     tracing::info!(project_id = %id, "seeded default project");

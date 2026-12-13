@@ -5,7 +5,6 @@
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
-use sqlx::Row;
 
 use crate::db::DbPool;
 use crate::models::{new_id, now_iso, user::read_dt_pub};
@@ -22,14 +21,14 @@ pub struct ExperimentGroup {
 }
 
 impl ExperimentGroup {
-    pub fn from_row(row: &sqlx::any::AnyRow) -> Result<Self, sqlx::Error> {
+    pub fn from_row(row: &crate::db::DbRow) -> Result<Self, sqlx::Error> {
         Ok(ExperimentGroup {
             id: row.try_get("id")?,
             project_id: row.try_get("project_id")?,
             key: row.try_get("key")?,
             name: row.try_get("name")?,
             description: row.try_get("description")?,
-            traffic_percent: row.try_get::<i64, _>("traffic_percent")?,
+            traffic_percent: row.try_get::<i64>("traffic_percent")?,
             created_at: read_dt_pub(row, "created_at")?,
         })
     }
@@ -38,23 +37,23 @@ impl ExperimentGroup {
         db: &DbPool,
         project_id: &str,
     ) -> Result<Vec<ExperimentGroup>, sqlx::Error> {
-        let rows = sqlx::query(
+        let rows = db.query(
             "SELECT id, project_id, key, name, description, traffic_percent, created_at \
              FROM experiment_groups WHERE project_id = ? ORDER BY created_at DESC",
         )
         .bind(project_id)
-        .fetch_all(&**db)
+        .fetch_all()
         .await?;
         rows.iter().map(ExperimentGroup::from_row).collect()
     }
 
     pub async fn get(db: &DbPool, id: &str) -> Result<Option<ExperimentGroup>, sqlx::Error> {
-        let row = sqlx::query(
+        let row = db.query(
             "SELECT id, project_id, key, name, description, traffic_percent, created_at \
              FROM experiment_groups WHERE id = ?",
         )
         .bind(id)
-        .fetch_optional(&**db)
+        .fetch_optional()
         .await?;
         row.as_ref().map(ExperimentGroup::from_row).transpose()
     }
@@ -69,7 +68,7 @@ impl ExperimentGroup {
     ) -> Result<ExperimentGroup, sqlx::Error> {
         let id = new_id();
         let now = now_iso();
-        sqlx::query(
+        db.query(
             "INSERT INTO experiment_groups (id, project_id, key, name, description, traffic_percent, created_at) \
              VALUES (?, ?, ?, ?, ?, ?, ?)",
         )
@@ -80,7 +79,7 @@ impl ExperimentGroup {
         .bind(description)
         .bind(traffic_percent)
         .bind(&now)
-        .execute(&**db)
+        .execute()
         .await?;
         ExperimentGroup::get(db, &id).await?.ok_or(sqlx::Error::RowNotFound)
     }
@@ -93,35 +92,35 @@ impl ExperimentGroup {
         traffic_percent: Option<i64>,
     ) -> Result<(), sqlx::Error> {
         if let Some(n) = name {
-            sqlx::query("UPDATE experiment_groups SET name = ? WHERE id = ?")
+            db.query("UPDATE experiment_groups SET name = ? WHERE id = ?")
                 .bind(n)
                 .bind(id)
-                .execute(&**db)
+                .execute()
                 .await?;
         }
         if let Some(d) = description {
-            sqlx::query("UPDATE experiment_groups SET description = ? WHERE id = ?")
+            db.query("UPDATE experiment_groups SET description = ? WHERE id = ?")
                 .bind(d)
                 .bind(id)
-                .execute(&**db)
+                .execute()
                 .await?;
         }
         if let Some(t) = traffic_percent {
-            sqlx::query("UPDATE experiment_groups SET traffic_percent = ? WHERE id = ?")
+            db.query("UPDATE experiment_groups SET traffic_percent = ? WHERE id = ?")
                 .bind(t)
                 .bind(id)
-                .execute(&**db)
+                .execute()
                 .await?;
         }
         Ok(())
     }
 
     pub async fn delete(db: &DbPool, id: &str) -> Result<bool, sqlx::Error> {
-        let res = sqlx::query("DELETE FROM experiment_groups WHERE id = ?")
+        let res = db.query("DELETE FROM experiment_groups WHERE id = ?")
             .bind(id)
-            .execute(&**db)
+            .execute()
             .await?;
-        Ok(res.rows_affected() > 0)
+        Ok(res > 0)
     }
 }
 
@@ -135,12 +134,12 @@ pub struct ExperimentGroupFlag {
 }
 
 impl ExperimentGroupFlag {
-    pub fn from_row(row: &sqlx::any::AnyRow) -> Result<Self, sqlx::Error> {
+    pub fn from_row(row: &crate::db::DbRow) -> Result<Self, sqlx::Error> {
         Ok(ExperimentGroupFlag {
             group_id: row.try_get("group_id")?,
             flag_id: row.try_get("flag_id")?,
-            slice_start: row.try_get::<i64, _>("slice_start")?,
-            slice_end: row.try_get::<i64, _>("slice_end")?,
+            slice_start: row.try_get::<i64>("slice_start")?,
+            slice_end: row.try_get::<i64>("slice_end")?,
             variant: row.try_get("variant")?,
         })
     }
@@ -149,12 +148,12 @@ impl ExperimentGroupFlag {
         db: &DbPool,
         group_id: &str,
     ) -> Result<Vec<ExperimentGroupFlag>, sqlx::Error> {
-        let rows = sqlx::query(
+        let rows = db.query(
             "SELECT group_id, flag_id, slice_start, slice_end, variant \
              FROM experiment_group_flags WHERE group_id = ? ORDER BY slice_start ASC",
         )
         .bind(group_id)
-        .fetch_all(&**db)
+        .fetch_all()
         .await?;
         rows.iter().map(ExperimentGroupFlag::from_row).collect()
     }
@@ -167,7 +166,7 @@ impl ExperimentGroupFlag {
         slice_end: i64,
         variant: Option<&str>,
     ) -> Result<(), sqlx::Error> {
-        let res = sqlx::query(
+        let res = db.query(
             "UPDATE experiment_group_flags SET slice_start = ?, slice_end = ?, variant = ? \
              WHERE group_id = ? AND flag_id = ?",
         )
@@ -176,10 +175,10 @@ impl ExperimentGroupFlag {
         .bind(variant)
         .bind(group_id)
         .bind(flag_id)
-        .execute(&**db)
+        .execute()
         .await?;
-        if res.rows_affected() == 0 {
-            sqlx::query(
+        if res == 0 {
+            db.query(
                 "INSERT INTO experiment_group_flags (group_id, flag_id, slice_start, slice_end, variant) \
                  VALUES (?, ?, ?, ?, ?)",
             )
@@ -188,21 +187,21 @@ impl ExperimentGroupFlag {
             .bind(slice_start)
             .bind(slice_end)
             .bind(variant)
-            .execute(&**db)
+            .execute()
             .await?;
         }
         Ok(())
     }
 
     pub async fn delete(db: &DbPool, group_id: &str, flag_id: &str) -> Result<bool, sqlx::Error> {
-        let res = sqlx::query(
+        let res = db.query(
             "DELETE FROM experiment_group_flags WHERE group_id = ? AND flag_id = ?",
         )
         .bind(group_id)
         .bind(flag_id)
-        .execute(&**db)
+        .execute()
         .await?;
-        Ok(res.rows_affected() > 0)
+        Ok(res > 0)
     }
 }
 
@@ -219,7 +218,7 @@ pub struct ConversionEvent {
 }
 
 impl ConversionEvent {
-    pub fn from_row(row: &sqlx::any::AnyRow) -> Result<Self, sqlx::Error> {
+    pub fn from_row(row: &crate::db::DbRow) -> Result<Self, sqlx::Error> {
         Ok(ConversionEvent {
             id: row.try_get("id")?,
             project_id: row.try_get("project_id")?,
@@ -243,7 +242,7 @@ impl ConversionEvent {
     ) -> Result<(), sqlx::Error> {
         let id = new_id();
         let now = now_iso();
-        sqlx::query(
+        db.query(
             "INSERT INTO conversion_events \
              (id, project_id, environment_id, flag_id, event_name, context_hash, variant_seen, received_at) \
              VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
@@ -256,7 +255,7 @@ impl ConversionEvent {
         .bind(context_hash)
         .bind(variant_seen)
         .bind(&now)
-        .execute(&**db)
+        .execute()
         .await?;
         Ok(())
     }
@@ -270,7 +269,7 @@ impl ConversionEvent {
         event_name: &str,
         since_iso: &str,
     ) -> Result<Vec<(Option<String>, i64)>, sqlx::Error> {
-        let rows = sqlx::query(
+        let rows = db.query(
             "SELECT variant_seen, COUNT(*) AS cnt FROM conversion_events \
              WHERE flag_id = ? AND environment_id = ? AND event_name = ? AND received_at >= ? \
              GROUP BY variant_seen",
@@ -279,7 +278,7 @@ impl ConversionEvent {
         .bind(environment_id)
         .bind(event_name)
         .bind(since_iso)
-        .fetch_all(&**db)
+        .fetch_all()
         .await?;
         let mut out = Vec::with_capacity(rows.len());
         for r in rows {

@@ -17,7 +17,6 @@ use std::time::Duration;
 
 use chrono::{DateTime, Utc};
 use serde_json::json;
-use sqlx::Row;
 
 use crate::audit;
 use crate::state::AppState;
@@ -49,10 +48,10 @@ pub async fn run_once(state: &AppState) -> anyhow::Result<()> {
     let now = Utc::now();
     let cutoff = now - chrono::Duration::days(threshold);
 
-    let rows = sqlx::query(
-        "SELECT id, project_id, key, created_at, stale_since FROM flags WHERE archived = 0",
+    let rows = state.db().query(
+        "SELECT id, project_id, key, created_at, stale_since FROM flags WHERE archived = FALSE",
     )
-    .fetch_all(&**state.db())
+    .fetch_all()
     .await?;
 
     for row in rows {
@@ -66,10 +65,10 @@ pub async fn run_once(state: &AppState) -> anyhow::Result<()> {
         let last_state_update = max_state_update(state, &flag_id).await?;
 
         // Persist the denormalised last_evaluated_at regardless of staleness.
-        let _ = sqlx::query("UPDATE flags SET last_evaluated_at = ? WHERE id = ?")
+        let _ = state.db().query("UPDATE flags SET last_evaluated_at = ? WHERE id = ?")
             .bind(last_eval.as_ref().map(|d| d.to_rfc3339()))
             .bind(&flag_id)
-            .execute(&**state.db())
+            .execute()
             .await;
 
         let created_at = parse_dt(&created_at_str);
@@ -84,10 +83,10 @@ pub async fn run_once(state: &AppState) -> anyhow::Result<()> {
         match (is_stale, stale_since.is_some()) {
             (true, false) => {
                 let today = now.format("%Y-%m-%d").to_string();
-                let _ = sqlx::query("UPDATE flags SET stale_since = ? WHERE id = ?")
+                let _ = state.db().query("UPDATE flags SET stale_since = ? WHERE id = ?")
                     .bind(&today)
                     .bind(&flag_id)
-                    .execute(&**state.db())
+                    .execute()
                     .await;
                 audit::log(
                     state,
@@ -106,9 +105,9 @@ pub async fn run_once(state: &AppState) -> anyhow::Result<()> {
                 .await;
             }
             (false, true) => {
-                let _ = sqlx::query("UPDATE flags SET stale_since = NULL WHERE id = ?")
+                let _ = state.db().query("UPDATE flags SET stale_since = NULL WHERE id = ?")
                     .bind(&flag_id)
-                    .execute(&**state.db())
+                    .execute()
                     .await;
                 audit::log(
                     state,
@@ -133,11 +132,11 @@ async fn max_last_evaluated_at(
     state: &AppState,
     flag_id: &str,
 ) -> anyhow::Result<Option<DateTime<Utc>>> {
-    let row = sqlx::query(
+    let row = state.db().query(
         "SELECT MAX(last_evaluated_at) AS m FROM flag_eval_stats WHERE flag_id = ?",
     )
     .bind(flag_id)
-    .fetch_optional(&**state.db())
+    .fetch_optional()
     .await?;
     let s: Option<String> = match row {
         Some(r) => r.try_get("m").ok().flatten(),
@@ -147,9 +146,9 @@ async fn max_last_evaluated_at(
 }
 
 async fn max_state_update(state: &AppState, flag_id: &str) -> anyhow::Result<Option<DateTime<Utc>>> {
-    let row = sqlx::query("SELECT MAX(updated_at) AS m FROM flag_states WHERE flag_id = ?")
+    let row = state.db().query("SELECT MAX(updated_at) AS m FROM flag_states WHERE flag_id = ?")
         .bind(flag_id)
-        .fetch_optional(&**state.db())
+        .fetch_optional()
         .await?;
     let s: Option<String> = match row {
         Some(r) => r.try_get("m").ok().flatten(),

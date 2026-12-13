@@ -4,7 +4,6 @@ use axum::routing::get;
 use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
-use sqlx::Row;
 
 use crate::audit;
 use crate::auth::AuthUser;
@@ -54,14 +53,14 @@ async fn list(
     let projects = match q.search {
         Some(s) if !s.is_empty() => {
             let like = format!("%{s}%");
-            let rows = sqlx::query(
+            let rows = state.db().query(
                 "SELECT id, key, name, description, created_at FROM projects \
                  WHERE name LIKE ? OR key LIKE ? ORDER BY created_at ASC LIMIT ?",
             )
             .bind(&like)
             .bind(&like)
             .bind(limit)
-            .fetch_all(&**state.db())
+            .fetch_all()
             .await
             .map_err(ApiError::from)?;
             rows.into_iter()
@@ -119,7 +118,7 @@ async fn create(
 
     let id = new_id();
     let now = now_iso();
-    sqlx::query(
+    state.db().query(
         "INSERT INTO projects (id, key, name, description, created_at) VALUES (?, ?, ?, ?, ?)",
     )
     .bind(&id)
@@ -127,7 +126,7 @@ async fn create(
     .bind(&body.name)
     .bind(&body.description)
     .bind(&now)
-    .execute(&**state.db())
+    .execute()
     .await
     .map_err(ApiError::from)?;
 
@@ -196,11 +195,11 @@ async fn update(
     let new_name = body.name.unwrap_or_else(|| before.name.clone());
     let new_desc = body.description.or(before.description.clone());
 
-    sqlx::query("UPDATE projects SET name = ?, description = ? WHERE id = ?")
+    state.db().query("UPDATE projects SET name = ?, description = ? WHERE id = ?")
         .bind(&new_name)
         .bind(&new_desc)
         .bind(&id)
-        .execute(&**state.db())
+        .execute()
         .await
         .map_err(ApiError::from)?;
 
@@ -241,9 +240,9 @@ async fn delete(
         .ok_or(ApiError::not_found())?;
     let id = before.id.clone();
 
-    sqlx::query("DELETE FROM projects WHERE id = ?")
+    state.db().query("DELETE FROM projects WHERE id = ?")
         .bind(&id)
-        .execute(&**state.db())
+        .execute()
         .await
         .map_err(ApiError::from)?;
 
@@ -276,7 +275,7 @@ pub fn is_valid_slug(s: &str) -> bool {
 }
 
 async fn project_counts(state: &AppState, project_id: &str) -> Result<ProjectCounts, ApiError> {
-    let row = sqlx::query(
+    let row = state.db().query(
         "SELECT \
            (SELECT COUNT(*) FROM flags        WHERE project_id = ?) AS flags, \
            (SELECT COUNT(*) FROM environments WHERE project_id = ?) AS environments, \
@@ -285,13 +284,13 @@ async fn project_counts(state: &AppState, project_id: &str) -> Result<ProjectCou
     .bind(project_id)
     .bind(project_id)
     .bind(project_id)
-    .fetch_one(&**state.db())
+    .fetch_one()
     .await
     .map_err(ApiError::from)?;
     Ok(ProjectCounts {
-        flags: row.try_get::<i64, _>("flags").unwrap_or(0),
-        environments: row.try_get::<i64, _>("environments").unwrap_or(0),
-        segments: row.try_get::<i64, _>("segments").unwrap_or(0),
+        flags: row.try_get::<i64>("flags").unwrap_or(0),
+        environments: row.try_get::<i64>("environments").unwrap_or(0),
+        segments: row.try_get::<i64>("segments").unwrap_or(0),
     })
 }
 
@@ -303,9 +302,9 @@ pub(crate) async fn seed_default_envs(state: &AppState, project_id: &str) -> Res
         ("prod", "Production", "#ef4444", 2),
     ];
     for (key, name, color, order) in envs {
-        sqlx::query(
+        state.db().query(
             "INSERT INTO environments (id, project_id, key, name, color, require_approval, sort_order, created_at) \
-             VALUES (?, ?, ?, ?, ?, 0, ?, ?)",
+             VALUES (?, ?, ?, ?, ?, FALSE, ?, ?)",
         )
         .bind(new_id())
         .bind(project_id)
@@ -314,7 +313,7 @@ pub(crate) async fn seed_default_envs(state: &AppState, project_id: &str) -> Res
         .bind(color)
         .bind(order as i64)
         .bind(now_iso())
-        .execute(&**state.db())
+        .execute()
         .await
         .map_err(ApiError::from)?;
     }

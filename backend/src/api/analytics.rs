@@ -16,7 +16,6 @@ use axum::routing::get;
 use axum::{Json, Router};
 use serde::Deserialize;
 use serde_json::{json, Value};
-use sqlx::Row;
 
 use crate::auth::AuthUser;
 use crate::error::ApiError;
@@ -121,12 +120,12 @@ async fn eval_stats(
         sql.push_str(&where_sql);
         sql.push_str(" GROUP BY v.day, v.variant ORDER BY v.day ASC");
 
-        let mut query = sqlx::query(&sql);
+        let mut query = state.db().query(&sql);
         for b in &binds {
             query = query.bind(b);
         }
         let rows = query
-            .fetch_all(&**state.db())
+            .fetch_all()
             .await
             .map_err(ApiError::from)?;
         for r in rows {
@@ -158,12 +157,12 @@ async fn eval_stats(
         sql.push_str(&where_sql);
         sql.push_str(" GROUP BY v.day ORDER BY v.day ASC");
 
-        let mut query = sqlx::query(&sql);
+        let mut query = state.db().query(&sql);
         for b in &binds {
             query = query.bind(b);
         }
         let rows = query
-            .fetch_all(&**state.db())
+            .fetch_all()
             .await
             .map_err(ApiError::from)?;
         for r in rows {
@@ -193,20 +192,20 @@ async fn eval_stats(
         sql.push_str(&where_sql);
         sql.push_str(" GROUP BY v.flag_id, f.key ORDER BY c DESC LIMIT 10");
 
-        let mut query = sqlx::query(&sql);
+        let mut query = state.db().query(&sql);
         for b in &binds {
             query = query.bind(b);
         }
         let rows = query
-            .fetch_all(&**state.db())
+            .fetch_all()
             .await
             .map_err(ApiError::from)?;
         rows.into_iter()
             .map(|r| {
                 json!({
-                    "flag_id": r.try_get::<String, _>("flag_id").unwrap_or_default(),
-                    "flag_key": r.try_get::<String, _>("flag_key").unwrap_or_default(),
-                    "count": r.try_get::<i64, _>("c").unwrap_or(0),
+                    "flag_id": r.try_get::<String>("flag_id").unwrap_or_default(),
+                    "flag_key": r.try_get::<String>("flag_key").unwrap_or_default(),
+                    "count": r.try_get::<i64>("c").unwrap_or(0),
                 })
             })
             .collect()
@@ -317,12 +316,12 @@ async fn flag_summary(
     }
     sql.push_str(" GROUP BY variant ORDER BY c DESC");
 
-    let mut query = sqlx::query(&sql);
+    let mut query = state.db().query(&sql);
     for b in &binds {
         query = query.bind(b);
     }
     let rows = query
-        .fetch_all(&**state.db())
+        .fetch_all()
         .await
         .map_err(ApiError::from)?;
 

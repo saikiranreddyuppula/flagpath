@@ -104,7 +104,7 @@ async fn create(
 
     let id = new_id();
     let now = now_iso();
-    sqlx::query(
+    state.db().query(
         "INSERT INTO scheduled_rollouts (id, flag_id, environment_id, scheduled_for, action, payload, created_by_user_id, status, created_at) \
          VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?)",
     )
@@ -116,7 +116,7 @@ async fn create(
     .bind(serde_json::to_string(&body.payload).unwrap())
     .bind(&user.id)
     .bind(&now)
-    .execute(&**state.db())
+    .execute()
     .await
     .map_err(ApiError::from)?;
 
@@ -151,9 +151,9 @@ async fn cancel(
     if row.status != "pending" {
         return Err(ApiError::conflict("conflict"));
     }
-    sqlx::query("UPDATE scheduled_rollouts SET status = 'cancelled' WHERE id = ?")
+    state.db().query("UPDATE scheduled_rollouts SET status = 'cancelled' WHERE id = ?")
         .bind(&id)
-        .execute(&**state.db())
+        .execute()
         .await
         .map_err(ApiError::from)?;
     audit::log(

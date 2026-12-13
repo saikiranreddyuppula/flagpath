@@ -79,7 +79,7 @@ async fn create(
 
     let id = new_id();
     let now = now_iso();
-    sqlx::query(
+    state.db().query(
         "INSERT INTO environments (id, project_id, key, name, color, require_approval, sort_order, created_at) \
          VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
     )
@@ -88,10 +88,10 @@ async fn create(
     .bind(&body.key)
     .bind(&body.name)
     .bind(body.color.as_deref().unwrap_or("#94a3b8"))
-    .bind(if body.require_approval.unwrap_or(false) { 1_i64 } else { 0_i64 })
+    .bind(body.require_approval.unwrap_or(false))
     .bind(0_i64)
     .bind(&now)
-    .execute(&**state.db())
+    .execute()
     .await
     .map_err(ApiError::from)?;
 
@@ -100,14 +100,14 @@ async fn create(
         .await
         .map_err(ApiError::from)?;
     for f in flags {
-        sqlx::query(
+        state.db().query(
             "INSERT INTO flag_states (flag_id, environment_id, enabled, default_variant_override, rules, updated_at) \
-             VALUES (?, ?, 0, NULL, '[]', ?)",
+             VALUES (?, ?, FALSE, NULL, '[]', ?)",
         )
         .bind(&f.id)
         .bind(&id)
         .bind(&now)
-        .execute(&**state.db())
+        .execute()
         .await
         .map_err(ApiError::from)?;
     }
@@ -159,14 +159,14 @@ async fn update(
     let color = body.color.unwrap_or_else(|| before.color.clone());
     let require_approval = body.require_approval.unwrap_or(before.require_approval);
 
-    sqlx::query(
+    state.db().query(
         "UPDATE environments SET name = ?, color = ?, require_approval = ? WHERE id = ?",
     )
     .bind(&name)
     .bind(&color)
-    .bind(if require_approval { 1_i64 } else { 0_i64 })
+    .bind(require_approval)
     .bind(&id)
-    .execute(&**state.db())
+    .execute()
     .await
     .map_err(ApiError::from)?;
 
@@ -209,9 +209,9 @@ async fn delete(
         return Err(ApiError::conflict("last_environment"));
     }
 
-    sqlx::query("DELETE FROM environments WHERE id = ?")
+    state.db().query("DELETE FROM environments WHERE id = ?")
         .bind(&id)
-        .execute(&**state.db())
+        .execute()
         .await
         .map_err(ApiError::from)?;
 

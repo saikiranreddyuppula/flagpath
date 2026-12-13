@@ -2,7 +2,6 @@
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
-use sqlx::Row;
 
 use crate::db::DbPool;
 use crate::models::{
@@ -41,7 +40,7 @@ impl From<&Role> for RoleSummary {
 }
 
 impl Role {
-    fn from_row(row: &sqlx::any::AnyRow) -> Result<Self, sqlx::Error> {
+    fn from_row(row: &crate::db::DbRow) -> Result<Self, sqlx::Error> {
         let perms_raw: String = row.try_get("permissions")?;
         let permissions: Vec<String> = serde_json::from_str(&perms_raw).unwrap_or_default();
         Ok(Role {
@@ -57,33 +56,33 @@ impl Role {
     }
 
     pub async fn list(db: &DbPool) -> Result<Vec<Role>, sqlx::Error> {
-        let rows = sqlx::query(
+        let rows = db.query(
             "SELECT id, key, name, description, is_system, permissions, created_at, updated_at \
              FROM roles ORDER BY is_system DESC, key ASC",
         )
-        .fetch_all(&**db)
+        .fetch_all()
         .await?;
         rows.iter().map(Role::from_row).collect()
     }
 
     pub async fn get(db: &DbPool, id: &str) -> Result<Option<Role>, sqlx::Error> {
-        let row = sqlx::query(
+        let row = db.query(
             "SELECT id, key, name, description, is_system, permissions, created_at, updated_at \
              FROM roles WHERE id = ?",
         )
         .bind(id)
-        .fetch_optional(&**db)
+        .fetch_optional()
         .await?;
         row.as_ref().map(Role::from_row).transpose()
     }
 
     pub async fn get_by_key(db: &DbPool, key: &str) -> Result<Option<Role>, sqlx::Error> {
-        let row = sqlx::query(
+        let row = db.query(
             "SELECT id, key, name, description, is_system, permissions, created_at, updated_at \
              FROM roles WHERE key = ?",
         )
         .bind(key)
-        .fetch_optional(&**db)
+        .fetch_optional()
         .await?;
         row.as_ref().map(Role::from_row).transpose()
     }
@@ -99,7 +98,7 @@ impl Role {
         let id = new_id();
         let now = now_iso();
         let perms_json = serde_json::to_string(permissions).unwrap_or_else(|_| "[]".into());
-        sqlx::query(
+        db.query(
             "INSERT INTO roles (id, key, name, description, is_system, permissions, created_at, updated_at) \
              VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
         )
@@ -107,11 +106,11 @@ impl Role {
         .bind(key)
         .bind(name)
         .bind(description)
-        .bind(if is_system { 1_i64 } else { 0_i64 })
+        .bind(is_system)
         .bind(&perms_json)
         .bind(&now)
         .bind(&now)
-        .execute(&**db)
+        .execute()
         .await?;
         Role::get(db, &id).await?.ok_or(sqlx::Error::RowNotFound)
     }
@@ -137,7 +136,7 @@ impl Role {
             None => existing.permissions.clone(),
         };
         let perms_json = serde_json::to_string(&new_perms).unwrap_or_else(|_| "[]".into());
-        sqlx::query(
+        db.query(
             "UPDATE roles SET name = ?, description = ?, permissions = ?, updated_at = ? WHERE id = ?",
         )
         .bind(&new_name)
@@ -145,25 +144,25 @@ impl Role {
         .bind(&perms_json)
         .bind(now_iso())
         .bind(id)
-        .execute(&**db)
+        .execute()
         .await?;
         Role::get(db, id).await
     }
 
     pub async fn delete(db: &DbPool, id: &str) -> Result<bool, sqlx::Error> {
-        let res = sqlx::query("DELETE FROM roles WHERE id = ?")
+        let res = db.query("DELETE FROM roles WHERE id = ?")
             .bind(id)
-            .execute(&**db)
+            .execute()
             .await?;
-        Ok(res.rows_affected() > 0)
+        Ok(res > 0)
     }
 
     pub async fn member_count(db: &DbPool, id: &str) -> Result<i64, sqlx::Error> {
-        let row = sqlx::query("SELECT COUNT(*) AS c FROM user_roles WHERE role_id = ?")
+        let row = db.query("SELECT COUNT(*) AS c FROM user_roles WHERE role_id = ?")
             .bind(id)
-            .fetch_one(&**db)
+            .fetch_one()
             .await?;
-        row.try_get::<i64, _>("c")
+        row.try_get::<i64>("c")
     }
 }
 

@@ -1,6 +1,5 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
-use sqlx::Row;
 
 use crate::db::DbPool;
 use crate::models::user::read_dt_pub;
@@ -19,21 +18,21 @@ impl JwtDenylistEntry {
         user_id: &str,
         expires_at: DateTime<Utc>,
     ) -> Result<(), sqlx::Error> {
-        sqlx::query(
+        db.query(
             "INSERT INTO jwt_denylist (jti, user_id, expires_at) VALUES (?, ?, ?)",
         )
         .bind(jti)
         .bind(user_id)
         .bind(expires_at.to_rfc3339_opts(chrono::SecondsFormat::Millis, true))
-        .execute(&**db)
+        .execute()
         .await?;
         Ok(())
     }
 
     pub async fn contains(db: &DbPool, jti: &str) -> Result<bool, sqlx::Error> {
-        let row = sqlx::query("SELECT jti FROM jwt_denylist WHERE jti = ?")
+        let row = db.query("SELECT jti FROM jwt_denylist WHERE jti = ?")
             .bind(jti)
-            .fetch_optional(&**db)
+            .fetch_optional()
             .await?;
         Ok(row.is_some())
     }
@@ -41,17 +40,17 @@ impl JwtDenylistEntry {
     pub async fn purge_expired(db: &DbPool) -> Result<u64, sqlx::Error> {
         let now = chrono::Utc::now()
             .to_rfc3339_opts(chrono::SecondsFormat::Millis, true);
-        let res = sqlx::query("DELETE FROM jwt_denylist WHERE expires_at < ?")
+        let res = db.query("DELETE FROM jwt_denylist WHERE expires_at < ?")
             .bind(now)
-            .execute(&**db)
+            .execute()
             .await?;
-        Ok(res.rows_affected())
+        Ok(res)
     }
 
     pub async fn get(db: &DbPool, jti: &str) -> Result<Option<JwtDenylistEntry>, sqlx::Error> {
-        let row = sqlx::query("SELECT jti, user_id, expires_at FROM jwt_denylist WHERE jti = ?")
+        let row = db.query("SELECT jti, user_id, expires_at FROM jwt_denylist WHERE jti = ?")
             .bind(jti)
-            .fetch_optional(&**db)
+            .fetch_optional()
             .await?;
         row.as_ref()
             .map(|r| {

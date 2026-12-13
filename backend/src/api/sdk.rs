@@ -8,7 +8,6 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde::Deserialize;
 use serde_json::json;
-use sqlx::Row;
 
 use crate::auth::{require_scope, ApiKeyAuth};
 use crate::error::ApiError;
@@ -362,7 +361,7 @@ async fn lookup_variant_seen(
     if context_hash.is_empty() {
         return None;
     }
-    let row = sqlx::query(
+    let row = state.db().query(
         "SELECT variant FROM exposure_samples \
          WHERE flag_id = ? AND environment_id = ? AND context_hash = ? \
          ORDER BY evaluated_at DESC LIMIT 1",
@@ -370,11 +369,11 @@ async fn lookup_variant_seen(
     .bind(flag_id)
     .bind(env_id)
     .bind(context_hash)
-    .fetch_optional(&**state.db())
+    .fetch_optional()
     .await
     .ok()
     .flatten()?;
-    row.try_get::<String, _>("variant").ok()
+    row.try_get::<String>("variant").ok()
 }
 
 /// Variant-granular rollup. Mirrors `increment_eval_count` but keys on
@@ -383,7 +382,7 @@ async fn lookup_variant_seen(
 async fn increment_variant_count(state: &AppState, flag_id: &str, env_id: &str, variant: &str) {
     let day = chrono::Utc::now().format("%Y-%m-%d").to_string();
     let now = now_iso();
-    let res = sqlx::query(
+    let res = state.db().query(
         "UPDATE flag_eval_variant_stats SET count = count + 1, last_evaluated_at = ? \
          WHERE flag_id = ? AND environment_id = ? AND day = ? AND variant = ?",
     )
@@ -392,11 +391,11 @@ async fn increment_variant_count(state: &AppState, flag_id: &str, env_id: &str, 
     .bind(env_id)
     .bind(&day)
     .bind(variant)
-    .execute(&**state.db())
+    .execute()
     .await;
-    let updated = res.map(|r| r.rows_affected()).unwrap_or(0);
+    let updated = res.unwrap_or(0);
     if updated == 0 {
-        let _ = sqlx::query(
+        let _ = state.db().query(
             "INSERT INTO flag_eval_variant_stats \
              (flag_id, environment_id, day, variant, count, last_evaluated_at) \
              VALUES (?, ?, ?, ?, 1, ?)",
@@ -406,7 +405,7 @@ async fn increment_variant_count(state: &AppState, flag_id: &str, env_id: &str, 
         .bind(&day)
         .bind(variant)
         .bind(&now)
-        .execute(&**state.db())
+        .execute()
         .await;
     }
 }
@@ -414,10 +413,10 @@ async fn increment_variant_count(state: &AppState, flag_id: &str, env_id: &str, 
 // === helpers =====================================================
 
 pub(crate) async fn touch_last_used(state: &AppState, key_id: &str) {
-    let _ = sqlx::query("UPDATE api_keys SET last_used_at = ? WHERE id = ?")
+    let _ = state.db().query("UPDATE api_keys SET last_used_at = ? WHERE id = ?")
         .bind(now_iso())
         .bind(key_id)
-        .execute(&**state.db())
+        .execute()
         .await;
 }
 
@@ -425,7 +424,7 @@ async fn increment_eval_count(state: &AppState, flag_id: &str, env_id: &str) {
     let day = chrono::Utc::now().format("%Y-%m-%d").to_string();
     let now = now_iso();
     // SQLite/MySQL/PG-portable: try update first, then insert if missing.
-    let res = sqlx::query(
+    let res = state.db().query(
         "UPDATE flag_eval_stats SET count = count + 1, last_evaluated_at = ? \
          WHERE flag_id = ? AND environment_id = ? AND day = ?",
     )
@@ -433,11 +432,11 @@ async fn increment_eval_count(state: &AppState, flag_id: &str, env_id: &str) {
     .bind(flag_id)
     .bind(env_id)
     .bind(&day)
-    .execute(&**state.db())
+    .execute()
     .await;
-    let updated = res.map(|r| r.rows_affected()).unwrap_or(0);
+    let updated = res.unwrap_or(0);
     if updated == 0 {
-        let _ = sqlx::query(
+        let _ = state.db().query(
             "INSERT INTO flag_eval_stats (flag_id, environment_id, day, count, last_evaluated_at) \
              VALUES (?, ?, ?, 1, ?)",
         )
@@ -445,7 +444,7 @@ async fn increment_eval_count(state: &AppState, flag_id: &str, env_id: &str) {
         .bind(env_id)
         .bind(&day)
         .bind(&now)
-        .execute(&**state.db())
+        .execute()
         .await;
     }
 }

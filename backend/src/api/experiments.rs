@@ -13,7 +13,6 @@ use axum::{Json, Router};
 use chrono::{DateTime, Duration as ChronoDuration, Utc};
 use serde::Deserialize;
 use serde_json::{json, Value};
-use sqlx::Row;
 
 use crate::audit;
 use crate::auth::AuthUser;
@@ -455,21 +454,21 @@ async fn exposures_by_variant(
 ) -> Result<Vec<(String, i64)>, ApiError> {
     let since_day = &since_iso[..10.min(since_iso.len())];
     // 1. variant stats table
-    let res = sqlx::query(
+    let res = db.query(
         "SELECT variant, SUM(count) AS c FROM flag_eval_variant_stats \
          WHERE flag_id = ? AND environment_id = ? AND day >= ? GROUP BY variant",
     )
     .bind(flag_id)
     .bind(env_id)
     .bind(since_day)
-    .fetch_all(&**db)
+    .fetch_all()
     .await;
     if let Ok(rows) = res {
         if !rows.is_empty() {
             let mut out = Vec::new();
             for r in rows {
                 let v: String = r.try_get("variant").unwrap_or_default();
-                let c: i64 = r.try_get::<i64, _>("c").unwrap_or(0);
+                let c: i64 = r.try_get::<i64>("c").unwrap_or(0);
                 if !v.is_empty() {
                     out.push((v, c));
                 }
@@ -480,21 +479,21 @@ async fn exposures_by_variant(
         }
     }
     // 2. exposure_samples table
-    let res2 = sqlx::query(
+    let res2 = db.query(
         "SELECT variant, COUNT(*) AS c FROM exposure_samples \
          WHERE flag_id = ? AND environment_id = ? AND evaluated_at >= ? GROUP BY variant",
     )
     .bind(flag_id)
     .bind(env_id)
     .bind(since_iso)
-    .fetch_all(&**db)
+    .fetch_all()
     .await;
     if let Ok(rows) = res2 {
         if !rows.is_empty() {
             let mut out = Vec::new();
             for r in rows {
                 let v: String = r.try_get("variant").unwrap_or_default();
-                let c: i64 = r.try_get::<i64, _>("c").unwrap_or(0);
+                let c: i64 = r.try_get::<i64>("c").unwrap_or(0);
                 out.push((v, c));
             }
             if !out.is_empty() {
@@ -503,19 +502,19 @@ async fn exposures_by_variant(
         }
     }
     // 3. legacy aggregate fallback — bucket everything under "_all".
-    let res3 = sqlx::query(
+    let res3 = db.query(
         "SELECT SUM(count) AS c FROM flag_eval_stats \
          WHERE flag_id = ? AND environment_id = ? AND day >= ?",
     )
     .bind(flag_id)
     .bind(env_id)
     .bind(since_day)
-    .fetch_optional(&**db)
+    .fetch_optional()
     .await
     .map_err(ApiError::from)?;
     let total = res3
         .as_ref()
-        .and_then(|r| r.try_get::<i64, _>("c").ok())
+        .and_then(|r| r.try_get::<i64>("c").ok())
         .unwrap_or(0);
     if total == 0 {
         return Ok(Vec::new());
@@ -643,7 +642,7 @@ async fn create_auto_graduate(
     });
 
     let id = new_id();
-    sqlx::query(
+    state.db().query(
         "INSERT INTO scheduled_rollouts \
          (id, flag_id, environment_id, scheduled_for, action, payload, created_by_user_id, status, created_at) \
          VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?)",
@@ -656,7 +655,7 @@ async fn create_auto_graduate(
     .bind(payload.to_string())
     .bind(&user.id)
     .bind(now_iso())
-    .execute(&**state.db())
+    .execute()
     .await
     .map_err(ApiError::from)?;
 

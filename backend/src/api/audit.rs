@@ -3,7 +3,6 @@ use axum::routing::get;
 use axum::{Json, Router};
 use serde::Deserialize;
 use serde_json::json;
-use sqlx::Row;
 
 use crate::auth::AuthUser;
 use crate::error::ApiError;
@@ -84,13 +83,13 @@ async fn list(
         "SELECT id, actor_user_id, action, resource_type, resource_id, project_id, environment_id, payload, created_at \
          FROM audit_log {where_sql} ORDER BY created_at DESC, id DESC LIMIT ?",
     );
-    let mut query = sqlx::query(&sql);
+    let mut query = state.db().query(&sql);
     for b in &binds {
         query = query.bind(b);
     }
     query = query.bind(limit + 1);
 
-    let rows = query.fetch_all(&**state.db()).await.map_err(ApiError::from)?;
+    let rows = query.fetch_all().await.map_err(ApiError::from)?;
 
     // Determine cursor — if we got `limit + 1`, the last fetched row is the
     // start of the next page.
@@ -112,19 +111,19 @@ async fn list(
     Ok(Json(json!({ "items": items, "next_cursor": next_cursor })))
 }
 
-fn audit_row_to_json(r: &sqlx::any::AnyRow) -> serde_json::Value {
+fn audit_row_to_json(r: &crate::db::DbRow) -> serde_json::Value {
     let payload_str: String = r.try_get("payload").unwrap_or_else(|_| "{}".into());
     let payload: serde_json::Value =
         serde_json::from_str(&payload_str).unwrap_or(serde_json::Value::Null);
     json!({
-        "id": r.try_get::<String, _>("id").unwrap_or_default(),
-        "actor_user_id": r.try_get::<Option<String>, _>("actor_user_id").unwrap_or(None),
-        "action": r.try_get::<String, _>("action").unwrap_or_default(),
-        "resource_type": r.try_get::<String, _>("resource_type").unwrap_or_default(),
-        "resource_id": r.try_get::<Option<String>, _>("resource_id").unwrap_or(None),
-        "project_id": r.try_get::<Option<String>, _>("project_id").unwrap_or(None),
-        "environment_id": r.try_get::<Option<String>, _>("environment_id").unwrap_or(None),
+        "id": r.try_get::<String>("id").unwrap_or_default(),
+        "actor_user_id": r.try_get::<Option<String>>("actor_user_id").unwrap_or(None),
+        "action": r.try_get::<String>("action").unwrap_or_default(),
+        "resource_type": r.try_get::<String>("resource_type").unwrap_or_default(),
+        "resource_id": r.try_get::<Option<String>>("resource_id").unwrap_or(None),
+        "project_id": r.try_get::<Option<String>>("project_id").unwrap_or(None),
+        "environment_id": r.try_get::<Option<String>>("environment_id").unwrap_or(None),
         "payload": payload,
-        "created_at": r.try_get::<String, _>("created_at").unwrap_or_default(),
+        "created_at": r.try_get::<String>("created_at").unwrap_or_default(),
     })
 }

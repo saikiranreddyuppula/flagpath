@@ -1,7 +1,6 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use sqlx::Row;
 
 use crate::db::DbPool;
 use crate::models::{
@@ -27,7 +26,7 @@ pub struct PendingChange {
 }
 
 impl PendingChange {
-    pub fn from_row(row: &sqlx::any::AnyRow) -> Result<Self, sqlx::Error> {
+    pub fn from_row(row: &crate::db::DbRow) -> Result<Self, sqlx::Error> {
         Ok(PendingChange {
             id: row.try_get("id")?,
             flag_id: row.try_get("flag_id")?,
@@ -55,45 +54,45 @@ impl PendingChange {
     ) -> Result<Vec<PendingChange>, sqlx::Error> {
         // project_id is currently informational; pending_changes lives at the env level.
         let rows = match (environment_id, status) {
-            (Some(env), Some(st)) => sqlx::query(
+            (Some(env), Some(st)) => db.query(
                 "SELECT * FROM pending_changes WHERE environment_id = ? AND status = ? \
                  ORDER BY created_at DESC LIMIT ?",
             )
             .bind(env)
             .bind(st)
             .bind(limit)
-            .fetch_all(&**db)
+            .fetch_all()
             .await?,
-            (Some(env), None) => sqlx::query(
+            (Some(env), None) => db.query(
                 "SELECT * FROM pending_changes WHERE environment_id = ? \
                  ORDER BY created_at DESC LIMIT ?",
             )
             .bind(env)
             .bind(limit)
-            .fetch_all(&**db)
+            .fetch_all()
             .await?,
-            (None, Some(st)) => sqlx::query(
+            (None, Some(st)) => db.query(
                 "SELECT * FROM pending_changes WHERE status = ? \
                  ORDER BY created_at DESC LIMIT ?",
             )
             .bind(st)
             .bind(limit)
-            .fetch_all(&**db)
+            .fetch_all()
             .await?,
-            (None, None) => sqlx::query(
+            (None, None) => db.query(
                 "SELECT * FROM pending_changes ORDER BY created_at DESC LIMIT ?",
             )
             .bind(limit)
-            .fetch_all(&**db)
+            .fetch_all()
             .await?,
         };
         rows.iter().map(PendingChange::from_row).collect()
     }
 
     pub async fn get(db: &DbPool, id: &str) -> Result<Option<PendingChange>, sqlx::Error> {
-        let row = sqlx::query("SELECT * FROM pending_changes WHERE id = ?")
+        let row = db.query("SELECT * FROM pending_changes WHERE id = ?")
             .bind(id)
-            .fetch_optional(&**db)
+            .fetch_optional()
             .await?;
         row.as_ref().map(PendingChange::from_row).transpose()
     }
@@ -108,7 +107,7 @@ impl PendingChange {
         before_payload: &Value,
     ) -> Result<PendingChange, sqlx::Error> {
         let id = new_id();
-        sqlx::query(
+        db.query(
             "INSERT INTO pending_changes \
              (id, flag_id, environment_id, requested_by_user_id, action, payload, before_payload, \
               status, reviewer_user_id, reviewed_at, reject_reason, applied_at, created_at) \
@@ -122,7 +121,7 @@ impl PendingChange {
         .bind(serde_json::to_string(payload).unwrap_or_else(|_| "{}".into()))
         .bind(serde_json::to_string(before_payload).unwrap_or_else(|_| "{}".into()))
         .bind(now_iso())
-        .execute(&**db)
+        .execute()
         .await?;
         PendingChange::get(db, &id).await?.ok_or(sqlx::Error::RowNotFound)
     }

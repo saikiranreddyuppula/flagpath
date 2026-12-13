@@ -10,7 +10,6 @@
 use std::time::Duration;
 
 use serde_json::{json, Map, Value};
-use sqlx::Row;
 
 use crate::audit;
 use crate::models::{new_id, now_iso, ScheduledRollout};
@@ -32,23 +31,23 @@ pub async fn run(state: AppState) {
 
 pub async fn run_once(state: &AppState) -> anyhow::Result<()> {
     let now = now_iso();
-    let rows = sqlx::query(
+    let rows = state.db().query(
         "SELECT id FROM scheduled_rollouts \
          WHERE action = 'graduate_rollout' AND status = 'pending' AND scheduled_for <= ?",
     )
     .bind(&now)
-    .fetch_all(&**state.db())
+    .fetch_all()
     .await?;
     for r in rows {
         let id: String = r.try_get("id")?;
         if let Err(e) = step_one(state, &id).await {
             tracing::warn!(id = %id, error = %e, "auto_graduate step failed");
-            let _ = sqlx::query(
+            let _ = state.db().query(
                 "UPDATE scheduled_rollouts SET status = 'failed', error = ? WHERE id = ?",
             )
             .bind(e.to_string())
             .bind(&id)
-            .execute(&**state.db())
+            .execute()
             .await;
         }
     }
@@ -113,21 +112,21 @@ async fn step_one(state: &AppState, id: &str) -> anyhow::Result<()> {
     apply_weights_to_rule(state, &sr.flag_id, &sr.environment_id, &rule_id, &next).await?;
 
     if done {
-        sqlx::query(
+        state.db().query(
             "UPDATE scheduled_rollouts SET status = 'complete', fired_at = ? WHERE id = ?",
         )
         .bind(now_iso())
         .bind(id)
-        .execute(&**state.db())
+        .execute()
         .await?;
     } else {
         // Mark this row fired and queue the next step.
-        sqlx::query(
+        state.db().query(
             "UPDATE scheduled_rollouts SET status = 'fired', fired_at = ? WHERE id = ?",
         )
         .bind(now_iso())
         .bind(id)
-        .execute(&**state.db())
+        .execute()
         .await?;
         let next_time =
             chrono::Utc::now() + chrono::Duration::seconds(step_interval);
@@ -141,7 +140,7 @@ async fn step_one(state: &AppState, id: &str) -> anyhow::Result<()> {
             "step_interval_seconds": step_interval,
         });
         let new_id = new_id();
-        sqlx::query(
+        state.db().query(
             "INSERT INTO scheduled_rollouts \
              (id, flag_id, environment_id, scheduled_for, action, payload, created_by_user_id, status, created_at) \
              VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?)",
@@ -154,7 +153,7 @@ async fn step_one(state: &AppState, id: &str) -> anyhow::Result<()> {
         .bind(next_payload.to_string())
         .bind(&sr.created_by_user_id)
         .bind(now_iso())
-        .execute(&**state.db())
+        .execute()
         .await?;
     }
 
@@ -197,15 +196,15 @@ async fn apply_weights_to_rule(
     rule_id: &str,
     weights: &Map<String, Value>,
 ) -> anyhow::Result<()> {
-    let row = sqlx::query(
+    let row = state.db().query(
         "SELECT rules FROM flag_states WHERE flag_id = ? AND environment_id = ?",
     )
     .bind(flag_id)
     .bind(env_id)
-    .fetch_optional(&**state.db())
+    .fetch_optional()
     .await?;
     let rules_json: String = match row {
-        Some(r) => r.try_get::<String, _>("rules").unwrap_or_else(|_| "[]".to_string()),
+        Some(r) => r.try_get::<String>("rules").unwrap_or_else(|_| "[]".to_string()),
         None => "[]".to_string(),
     };
     let mut rules: Vec<Value> = serde_json::from_str(&rules_json).unwrap_or_default();
@@ -228,7 +227,7 @@ async fn apply_weights_to_rule(
     if !touched {
         anyhow::bail!("rule {rule_id} not found in flag_state");
     }
-    sqlx::query(
+    state.db().query(
         "UPDATE flag_states SET rules = ?, updated_at = ? \
          WHERE flag_id = ? AND environment_id = ?",
     )
@@ -236,7 +235,7 @@ async fn apply_weights_to_rule(
     .bind(now_iso())
     .bind(flag_id)
     .bind(env_id)
-    .execute(&**state.db())
+    .execute()
     .await?;
     Ok(())
 }

@@ -153,7 +153,7 @@ pub fn app(state: AppState) -> anyhow::Result<Router> {
 }
 
 async fn health(axum::extract::State(state): axum::extract::State<AppState>) -> impl IntoResponse {
-    let check = sqlx::query("SELECT 1").execute(state.db().inner());
+    let check = state.db().query("SELECT 1").execute();
     match tokio::time::timeout(Duration::from_secs(2), check).await {
         Ok(Ok(_)) => (axum::http::StatusCode::OK, "ok"),
         _ => (axum::http::StatusCode::SERVICE_UNAVAILABLE, "unavailable"),

@@ -1,6 +1,6 @@
 services:
   flagpath:
-    image: ${FLAGPATH_IMAGE:-ghcr.io/saikiranreddyuppula/flagpath:0.1.0}
+    image: ${FLAGPATH_IMAGE:-ghcr.io/saikiranreddyuppula/flagpath:0.1.1}
     ports:
       - "127.0.0.1:${FLAGPATH_PORT:-8080}:8080"
     volumes:

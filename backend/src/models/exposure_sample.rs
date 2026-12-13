@@ -13,7 +13,6 @@
 //! recurring?" without retaining PII.
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
-use sqlx::Row;
 
 use crate::db::DbPool;
 use crate::models::{new_id, now_iso, user::read_dt_pub};
@@ -31,7 +30,7 @@ pub struct ExposureSample {
 }
 
 impl ExposureSample {
-    fn from_row(row: &sqlx::any::AnyRow) -> Result<Self, sqlx::Error> {
+    fn from_row(row: &crate::db::DbRow) -> Result<Self, sqlx::Error> {
         Ok(ExposureSample {
             id: row.try_get("id")?,
             flag_id: row.try_get("flag_id")?,
@@ -58,7 +57,7 @@ impl ExposureSample {
         let id = new_id();
         let now = now_iso();
         let ts = evaluated_at.unwrap_or(&now);
-        sqlx::query(
+        db.query(
             "INSERT INTO exposure_samples \
              (id, flag_id, environment_id, variant, context_hash, reason_kind, rule_id, evaluated_at) \
              VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
@@ -71,7 +70,7 @@ impl ExposureSample {
         .bind(reason_kind)
         .bind(rule_id)
         .bind(ts)
-        .execute(&**db)
+        .execute()
         .await?;
         Ok(id)
     }
@@ -98,7 +97,7 @@ impl ExposureSample {
         }
         sql.push_str(" ORDER BY evaluated_at DESC LIMIT ?");
 
-        let mut q = sqlx::query(&sql).bind(flag_id);
+        let mut q = db.query(&sql).bind(flag_id);
         if let Some(env_id) = environment_id {
             q = q.bind(env_id);
         }
@@ -106,7 +105,7 @@ impl ExposureSample {
             q = q.bind(s);
         }
         q = q.bind(limit);
-        let rows = q.fetch_all(&**db).await?;
+        let rows = q.fetch_all().await?;
         rows.iter().map(ExposureSample::from_row).collect()
     }
 
@@ -130,14 +129,14 @@ impl ExposureSample {
         }
         sql.push_str(" GROUP BY variant ORDER BY c DESC");
 
-        let mut q = sqlx::query(&sql).bind(flag_id);
+        let mut q = db.query(&sql).bind(flag_id);
         if let Some(env_id) = environment_id {
             q = q.bind(env_id);
         }
         if let Some(s) = since {
             q = q.bind(s);
         }
-        let rows = q.fetch_all(&**db).await?;
+        let rows = q.fetch_all().await?;
         rows.iter()
             .map(|r| {
                 let variant: String = r.try_get("variant")?;
@@ -154,13 +153,13 @@ impl ExposureSample {
         flag_id: &str,
         environment_id: &str,
     ) -> Result<i64, sqlx::Error> {
-        let row = sqlx::query(
+        let row = db.query(
             "SELECT COUNT(*) AS c FROM exposure_samples WHERE flag_id = ? AND environment_id = ?",
         )
         .bind(flag_id)
         .bind(environment_id)
-        .fetch_one(&**db)
+        .fetch_one()
         .await?;
-        row.try_get::<i64, _>("c")
+        row.try_get::<i64>("c")
     }
 }

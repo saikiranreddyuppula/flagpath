@@ -58,6 +58,14 @@ jobs:
             --label "org.opencontainers.image.revision=$GITHUB_SHA" \
             --label "org.opencontainers.image.version=$GITHUB_REF_NAME" .
           scripts/docker-smoke.sh "localhost/flagpath-$ARCH:build"
+      - name: Check PostgreSQL and MySQL before publishing
+        if: matrix.arch == 'amd64'
+        timeout-minutes: 6
+        run: |
+          docker pull -q postgres:16-alpine
+          docker pull -q mysql:8.4
+          node scripts/docker-db-smoke.mjs "localhost/flagpath-$ARCH:build" postgres
+          node scripts/docker-db-smoke.mjs "localhost/flagpath-$ARCH:build" mysql
       - if: github.event_name == 'push'
         run: docker save "localhost/flagpath-$ARCH:build" -o "$ARCH.tar"
       - if: github.event_name == 'push'
@@ -160,6 +168,14 @@ jobs:
           docker image inspect --format '{{json .RepoDigests}}' "$release" | jq -e --arg ref "$IMAGE@$DIGEST" 'index($ref) != null'
           test "$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$release")" = "$GITHUB_SHA"
           scripts/docker-smoke.sh "$release"
+      - name: Verify external databases on the pulled image
+        if: matrix.runner == 'ubuntu-24.04'
+        timeout-minutes: 6
+        run: |
+          docker pull -q postgres:16-alpine
+          docker pull -q mysql:8.4
+          node scripts/docker-db-smoke.mjs "$IMAGE:${GITHUB_REF_NAME#v}" postgres
+          node scripts/docker-db-smoke.mjs "$IMAGE:${GITHUB_REF_NAME#v}" mysql
 
   release:
     needs: [publish, verify]
@@ -183,6 +199,8 @@ jobs:
           gh release create "$GITHUB_REF_NAME" compose.yaml --verify-tag \
             --title "Flagpath $GITHUB_REF_NAME" --notes-file - <<EOF
           Private Docker image for Linux AMD64 and ARM64, verified on fresh runners.
+          Verified SQLite persistence on both platforms and PostgreSQL 16 and MySQL 8.4
+          startup, flag writes and persistence on AMD64.
 
           \`$IMAGE:${GITHUB_REF_NAME#v}\`
 

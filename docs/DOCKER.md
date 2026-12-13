@@ -14,7 +14,7 @@ Use your own GitHub username and a classic token with
 at the Docker password prompt. GitHub CLI and Docker authenticate separately.
 
 ```sh
-gh release download v0.1.0 -R saikiranreddyuppula/flagpath -p compose.yaml
+gh release download v0.1.1 -R saikiranreddyuppula/flagpath -p compose.yaml
 docker login ghcr.io -u YOUR_GITHUB_USERNAME
 docker compose -p flagpath up -d --wait
 docker compose -p flagpath exec flagpath cat /data/bootstrap-password
@@ -34,7 +34,7 @@ docker run -d --name flagpath --restart unless-stopped \
   --cap-drop ALL --security-opt no-new-privileges=true \
   -p 127.0.0.1:8080:8080 -v flagpath_data:/data \
   -e ALLOWED_ORIGINS=http://localhost:8080,http://127.0.0.1:8080 \
-  ghcr.io/saikiranreddyuppula/flagpath:0.1.0
+  ghcr.io/saikiranreddyuppula/flagpath:0.1.1
 docker inspect -f '{{.State.Health.Status}}' flagpath
 ```
 
@@ -58,7 +58,10 @@ first login and `docker exec flagpath rm /data/bootstrap-password` afterwards.
   Preserve the entire volume, including `flagpath.db` and `.flagpath-jwt-secret`.
   Never run `down -v` on a deployment you intend to keep.
 - The image runs SQLx migrations before opening the listener. SQLite is the
-  tested default. To use an external database, pass `DATABASE_URL` through
+  default. Use v0.1.1 or later for PostgreSQL or MySQL. The original v0.1.0
+  image applied migrations but failed at admin bootstrap on both databases.
+  The patch reuses those migrations. Keep the existing schema and volume.
+  To use an external database, pass `DATABASE_URL` through
   your deployment's secret manager. Keep the data volume for the signing key
   and first login. Back up the external database separately. See the
   [configuration reference](../README.md#configuration).
@@ -108,6 +111,18 @@ Writes made since the snapshot are absent from the restored instance.
 For local validation, run `docker build -t flagpath:local .` and
 `scripts/docker-smoke.sh flagpath:local` with Docker, Bash, curl and sqlite3.
 The smoke test uses a disposable volume and an ephemeral loopback port.
+
+To test PostgreSQL and MySQL locally, use Node 22 and Docker. These tests use
+isolated internal networks and disposable databases, not your environment's
+`DATABASE_URL`. They verify migrations, first login, a flag write, toggle,
+search and read, then repeat the read after replacing the app container.
+
+```sh
+docker pull postgres:16-alpine
+docker pull mysql:8.4
+node scripts/docker-db-smoke.mjs flagpath:local postgres
+node scripts/docker-db-smoke.mjs flagpath:local mysql
+```
 
 [GitHub Actions](../.github/workflows/docker.yml) runs Rust, API and native
 container tests on pull requests. Bump the backend package version and lockfile,

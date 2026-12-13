@@ -1,6 +1,5 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
-use sqlx::Row;
 
 use crate::db::DbPool;
 use crate::models::{now_iso, user::read_dt_pub};
@@ -23,7 +22,7 @@ impl FlagEvalStat {
         count: i64,
     ) -> Result<(), sqlx::Error> {
         // Try INSERT then UPDATE on conflict — portable across all 3 drivers.
-        let res = sqlx::query(
+        let res = db.query(
             "INSERT INTO flag_eval_stats (flag_id, environment_id, day, count, last_evaluated_at) \
              VALUES (?, ?, ?, ?, ?)",
         )
@@ -32,11 +31,11 @@ impl FlagEvalStat {
         .bind(day)
         .bind(count)
         .bind(now_iso())
-        .execute(&**db)
+        .execute()
         .await;
 
         if res.is_err() {
-            sqlx::query(
+            db.query(
                 "UPDATE flag_eval_stats SET count = count + ?, last_evaluated_at = ? \
                  WHERE flag_id = ? AND environment_id = ? AND day = ?",
             )
@@ -45,7 +44,7 @@ impl FlagEvalStat {
             .bind(flag_id)
             .bind(environment_id)
             .bind(day)
-            .execute(&**db)
+            .execute()
             .await?;
         }
         Ok(())
@@ -56,13 +55,13 @@ impl FlagEvalStat {
         flag_id: &str,
         limit: i64,
     ) -> Result<Vec<FlagEvalStat>, sqlx::Error> {
-        let rows = sqlx::query(
+        let rows = db.query(
             "SELECT flag_id, environment_id, day, count, last_evaluated_at \
              FROM flag_eval_stats WHERE flag_id = ? ORDER BY day DESC LIMIT ?",
         )
         .bind(flag_id)
         .bind(limit)
-        .fetch_all(&**db)
+        .fetch_all()
         .await?;
         rows.iter()
             .map(|r| {
@@ -70,7 +69,7 @@ impl FlagEvalStat {
                     flag_id: r.try_get("flag_id")?,
                     environment_id: r.try_get("environment_id")?,
                     day: r.try_get("day")?,
-                    count: r.try_get::<i64, _>("count")?,
+                    count: r.try_get::<i64>("count")?,
                     last_evaluated_at: read_dt_pub(r, "last_evaluated_at")?,
                 })
             })

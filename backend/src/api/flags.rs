@@ -6,7 +6,6 @@ use axum::routing::{get, patch, post};
 use axum::{Json, Router};
 use serde::Deserialize;
 use serde_json::json;
-use sqlx::Row;
 
 use crate::api::projects::is_valid_slug;
 use crate::api::segments::is_known_op;
@@ -74,9 +73,9 @@ async fn list(
          FROM flags WHERE project_id = ?",
     );
     sql.push_str(if archived {
-        " AND archived = 1"
+        " AND archived = TRUE"
     } else {
-        " AND archived = 0"
+        " AND archived = FALSE"
     });
     if search_term.as_deref().is_some_and(|s| !s.is_empty()) {
         sql.push_str(" AND (name LIKE ? OR key LIKE ?)");
@@ -86,7 +85,7 @@ async fn list(
     }
     sql.push_str(" ORDER BY created_at DESC LIMIT ?");
 
-    let mut query = sqlx::query(&sql).bind(&project_id);
+    let mut query = state.db().query(&sql).bind(&project_id);
     if let Some(s) = &search_term {
         if !s.is_empty() {
             let like = format!("%{s}%");
@@ -98,7 +97,7 @@ async fn list(
     }
     query = query.bind(limit);
 
-    let rows = query.fetch_all(&**state.db()).await.map_err(ApiError::from)?;
+    let rows = query.fetch_all().await.map_err(ApiError::from)?;
     let mut items = Vec::with_capacity(rows.len());
     for r in rows {
         let f = Flag::from_row(&r).map_err(ApiError::from)?;
@@ -190,10 +189,10 @@ async fn create(
 
     let id = new_id();
     let now = now_iso();
-    sqlx::query(
+    state.db().query(
         "INSERT INTO flags (id, project_id, key, name, description, kind, variants, default_variant, \
             tags, prerequisites, archived, client_visible, created_at, updated_at) \
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)",
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, FALSE, ?, ?, ?)",
     )
     .bind(&id)
     .bind(&project_id)
@@ -205,10 +204,10 @@ async fn create(
     .bind(&body.default_variant)
     .bind(serde_json::to_string(&body.tags).unwrap())
     .bind(serde_json::to_string(&body.prerequisites).unwrap())
-    .bind(if body.client_visible.unwrap_or(true) { 1_i64 } else { 0_i64 })
+    .bind(body.client_visible.unwrap_or(true))
     .bind(&now)
     .bind(&now)
-    .execute(&**state.db())
+    .execute()
     .await
     .map_err(ApiError::from)?;
 
@@ -217,14 +216,14 @@ async fn create(
         .await
         .map_err(ApiError::from)?;
     for env in &envs {
-        sqlx::query(
+        state.db().query(
             "INSERT INTO flag_states (flag_id, environment_id, enabled, default_variant_override, rules, updated_at) \
-             VALUES (?, ?, 0, NULL, '[]', ?)",
+             VALUES (?, ?, FALSE, NULL, '[]', ?)",
         )
         .bind(&id)
         .bind(&env.id)
         .bind(&now)
-        .execute(&**state.db())
+        .execute()
         .await
         .map_err(ApiError::from)?;
     }
@@ -349,7 +348,7 @@ async fn update(
         .clone()
         .unwrap_or_else(|| before.prerequisites.clone());
 
-    sqlx::query(
+    state.db().query(
         "UPDATE flags SET name = ?, description = ?, variants = ?, default_variant = ?, \
             tags = ?, archived = ?, client_visible = ?, prerequisites = ?, updated_at = ? WHERE id = ?",
     )
@@ -358,12 +357,12 @@ async fn update(
     .bind(serde_json::to_string(&new_variants).unwrap())
     .bind(&new_default_variant)
     .bind(serde_json::to_string(&new_tags).unwrap())
-    .bind(if new_archived { 1_i64 } else { 0_i64 })
-    .bind(if new_client_visible { 1_i64 } else { 0_i64 })
+    .bind(new_archived)
+    .bind(new_client_visible)
     .bind(serde_json::to_string(&new_prereqs).unwrap())
     .bind(now_iso())
     .bind(&id)
-    .execute(&**state.db())
+    .execute()
     .await
     .map_err(ApiError::from)?;
 
@@ -402,10 +401,10 @@ async fn delete(
         .ok_or(ApiError::not_found())?;
 
     // Soft-archive per CONTEXT.md.
-    sqlx::query("UPDATE flags SET archived = 1, updated_at = ? WHERE id = ?")
+    state.db().query("UPDATE flags SET archived = TRUE, updated_at = ? WHERE id = ?")
         .bind(now_iso())
         .bind(&id)
-        .execute(&**state.db())
+        .execute()
         .await
         .map_err(ApiError::from)?;
 
@@ -481,14 +480,14 @@ async fn toggle(
         .await
         .map_err(ApiError::from)?;
 
-    sqlx::query(
+    state.db().query(
         "UPDATE flag_states SET enabled = ?, updated_at = ? WHERE flag_id = ? AND environment_id = ?",
     )
-    .bind(if body.enabled { 1_i64 } else { 0_i64 })
+    .bind(body.enabled)
     .bind(now_iso())
     .bind(&flag_id)
     .bind(&env.id)
-    .execute(&**state.db())
+    .execute()
     .await
     .map_err(ApiError::from)?;
 
@@ -588,7 +587,7 @@ async fn targeting(
         .await
         .map_err(ApiError::from)?;
 
-    sqlx::query(
+    state.db().query(
         "UPDATE flag_states SET rules = ?, default_variant_override = ?, updated_at = ? \
          WHERE flag_id = ? AND environment_id = ?",
     )
@@ -597,7 +596,7 @@ async fn targeting(
     .bind(now_iso())
     .bind(&flag_id)
     .bind(&env.id)
-    .execute(&**state.db())
+    .execute()
     .await
     .map_err(ApiError::from)?;
 
@@ -637,14 +636,14 @@ async fn history(
     Query(q): Query<ListQuery>,
 ) -> Result<Json<serde_json::Value>, ApiError> {
     let limit = q.limit.unwrap_or(50).clamp(1, 200);
-    let rows = sqlx::query(
+    let rows = state.db().query(
         "SELECT id, actor_user_id, action, resource_type, resource_id, project_id, environment_id, payload, created_at \
          FROM audit_log WHERE resource_type = 'flag' AND resource_id = ? \
          ORDER BY created_at DESC LIMIT ?",
     )
     .bind(&id)
     .bind(limit)
-    .fetch_all(&**state.db())
+    .fetch_all()
     .await
     .map_err(ApiError::from)?;
 
@@ -811,11 +810,11 @@ async fn collect_variant_usage(
     removed: &[&String],
 ) -> Result<Vec<serde_json::Value>, ApiError> {
     let mut usages: Vec<serde_json::Value> = vec![];
-    let rows = sqlx::query(
+    let rows = state.db().query(
         "SELECT environment_id, default_variant_override, rules FROM flag_states WHERE flag_id = ?",
     )
     .bind(flag_id)
-    .fetch_all(&**state.db())
+    .fetch_all()
     .await
     .map_err(ApiError::from)?;
     for r in rows {
@@ -879,7 +878,7 @@ async fn enqueue_pending(
 ) -> Result<PendingChange, ApiError> {
     let id = new_id();
     let now = now_iso();
-    sqlx::query(
+    state.db().query(
         "INSERT INTO pending_changes (id, flag_id, environment_id, requested_by_user_id, action, payload, before_payload, status, created_at) \
          VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?)",
     )
@@ -891,7 +890,7 @@ async fn enqueue_pending(
     .bind(serde_json::to_string(&payload).unwrap())
     .bind(serde_json::to_string(&before).unwrap())
     .bind(&now)
-    .execute(&**state.db())
+    .execute()
     .await
     .map_err(ApiError::from)?;
 
@@ -919,19 +918,19 @@ async fn enqueue_pending(
         .ok_or(ApiError::not_found())?)
 }
 
-fn audit_row_to_json(r: &sqlx::any::AnyRow) -> serde_json::Value {
+fn audit_row_to_json(r: &crate::db::DbRow) -> serde_json::Value {
     let payload_str: String = r.try_get("payload").unwrap_or_else(|_| "{}".into());
     let payload: serde_json::Value =
         serde_json::from_str(&payload_str).unwrap_or(serde_json::Value::Null);
     json!({
-        "id": r.try_get::<String, _>("id").unwrap_or_default(),
-        "actor_user_id": r.try_get::<Option<String>, _>("actor_user_id").unwrap_or(None),
-        "action": r.try_get::<String, _>("action").unwrap_or_default(),
-        "resource_type": r.try_get::<String, _>("resource_type").unwrap_or_default(),
-        "resource_id": r.try_get::<Option<String>, _>("resource_id").unwrap_or(None),
-        "project_id": r.try_get::<Option<String>, _>("project_id").unwrap_or(None),
-        "environment_id": r.try_get::<Option<String>, _>("environment_id").unwrap_or(None),
+        "id": r.try_get::<String>("id").unwrap_or_default(),
+        "actor_user_id": r.try_get::<Option<String>>("actor_user_id").unwrap_or(None),
+        "action": r.try_get::<String>("action").unwrap_or_default(),
+        "resource_type": r.try_get::<String>("resource_type").unwrap_or_default(),
+        "resource_id": r.try_get::<Option<String>>("resource_id").unwrap_or(None),
+        "project_id": r.try_get::<Option<String>>("project_id").unwrap_or(None),
+        "environment_id": r.try_get::<Option<String>>("environment_id").unwrap_or(None),
         "payload": payload,
-        "created_at": r.try_get::<String, _>("created_at").unwrap_or_default(),
+        "created_at": r.try_get::<String>("created_at").unwrap_or_default(),
     })
 }
