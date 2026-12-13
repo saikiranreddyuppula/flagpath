@@ -102,9 +102,9 @@ export default function Login() {
             </Button>
           </form>
           <div className="mt-6 rounded-md bg-muted p-3 text-xs text-muted-foreground">
-            <strong className="font-medium text-foreground">First time?</strong> Look for{' '}
-            <code className="font-mono">Bootstrap admin password:</code> in the server logs and sign in as{' '}
-            <code className="font-mono">admin@flagpath.local</code>.
+            <strong className="font-medium text-foreground">First time?</strong> Sign in as{' '}
+            <code className="font-mono">admin@flagpath.local</code>. Docker saves the initial password in{' '}
+            <code className="font-mono">/data/bootstrap-password</code>. Local development prints it in the server logs.
           </div>
         </CardContent>
       </Card>

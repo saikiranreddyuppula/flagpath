@@ -1,7 +1,7 @@
 use std::ops::Deref;
 use std::path::Path;
 
-use sqlx::any::{AnyPoolOptions, install_default_drivers};
+use sqlx::any::{install_default_drivers, AnyPoolOptions};
 use sqlx::AnyPool;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -20,15 +20,18 @@ impl Driver {
         } else if url.starts_with("mysql") {
             Ok(Driver::Mysql)
         } else {
-            anyhow::bail!("unsupported DATABASE_URL scheme: {url}")
+            anyhow::bail!("unsupported DATABASE_URL scheme")
         }
     }
 
-    fn migrations_dir(self) -> &'static str {
+    fn migrations(self) -> &'static sqlx::migrate::Migrator {
+        static SQLITE: sqlx::migrate::Migrator = sqlx::migrate!("./migrations/sqlite");
+        static POSTGRES: sqlx::migrate::Migrator = sqlx::migrate!("./migrations/postgres");
+        static MYSQL: sqlx::migrate::Migrator = sqlx::migrate!("./migrations/mysql");
         match self {
-            Driver::Sqlite => "backend/migrations/sqlite",
-            Driver::Postgres => "backend/migrations/postgres",
-            Driver::Mysql => "backend/migrations/mysql",
+            Driver::Sqlite => &SQLITE,
+            Driver::Postgres => &POSTGRES,
+            Driver::Mysql => &MYSQL,
         }
     }
 }
@@ -68,32 +71,8 @@ pub async fn connect(url: &str) -> anyhow::Result<DbPool> {
 }
 
 pub async fn migrate(db: &DbPool) -> anyhow::Result<()> {
-    let dir = db.kind.migrations_dir();
-    let path = resolve_migrations_path(dir)?;
-    let migrator = sqlx::migrate::Migrator::new(path).await?;
-    migrator.run(&db.pool).await?;
+    db.kind.migrations().run(&db.pool).await?;
     Ok(())
-}
-
-fn resolve_migrations_path(rel: &str) -> anyhow::Result<std::path::PathBuf> {
-    let candidates = [
-        std::path::PathBuf::from(rel),
-        std::path::PathBuf::from(rel.trim_start_matches("backend/")),
-        std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join(rel.trim_start_matches("backend/")),
-    ];
-    for c in &candidates {
-        if c.exists() {
-            return Ok(c.clone());
-        }
-    }
-    anyhow::bail!(
-        "could not locate migrations directory for `{}` (cwd: {})",
-        rel,
-        std::env::current_dir()
-            .map(|p| p.display().to_string())
-            .unwrap_or_else(|_| "?".into()),
-    )
 }
 
 fn ensure_sqlite_file(url: &str) -> anyhow::Result<()> {

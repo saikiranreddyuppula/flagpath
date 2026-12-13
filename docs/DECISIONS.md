@@ -34,14 +34,14 @@ For MVP, **roles are flat global**: `admin` or `member`. Project-scoped permissi
 - The `scripts/dev.sh` helper boots Vite in the background then runs `cargo run` — user only ever points their browser at `http://localhost:8080`.
 
 ## Database default
-- Default `DATABASE_URL=sqlite://flagpath.db?mode=rwc`. Migrations directory chosen at runtime based on URL scheme: `migrations/sqlite/`, `migrations/postgres/`, `migrations/mysql/`. Use `sqlx::migrate::Migrator::new(Path)` per-driver.
+- Default `DATABASE_URL=sqlite://flagpath.db?mode=rwc`. Embed all three sets of migrations with `sqlx::migrate!` and select by URL scheme on startup.
 
 ## Auth tokens
 - JWT HS256, 24h TTL, refresh by re-login. Secret = `JWT_SECRET` env (auto-generated and persisted to `.flagpath-jwt-secret` if unset; logged warning).
 - API keys: prefix `flg_sk_` (server), `flg_ck_` (client/SDK), `flg_pk_` (publishable client). Stored as Argon2 hash; only prefix + first 4 chars after prefix shown in UI after creation. Show full key once on creation.
 
 ## Bootstrap password
-- 16-char URL-safe random (a-zA-Z0-9). Logged at INFO once: `Bootstrap admin password: <pwd>`. Created user: email `admin@flagpath.local`, role `admin`, `must_change_password=true`. After first login the user is forced to /settings/profile to change.
+- Generate a random 16-character password. Write it once to `BOOTSTRAP_PASSWORD_FILE` if set (the Docker default), otherwise log it once for development. The admin `admin@flagpath.local` must change it at `/profile` on first login.
 
 ## Tech versions (pin)
 - Rust: edition 2021, MSRV 1.77.

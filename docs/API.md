@@ -157,7 +157,14 @@ All timestamps are RFC 3339 UTC (`2026-05-08T12:34:56Z`).
   { "user": { "id":"...", "email":"alice@acme.com", "role":"member",
               "must_change_password": true, "created_at":"..." } }
   ```
+- If no initial password is supplied, the admin response also includes a generated
+  `initial_password` once. Share it privately. No email is sent.
 - **Errors:** `403 forbidden`, `409 email_taken`, `422 validation_failed`.
+
+### `POST /users/:id/reset-password`
+
+Admins receive `{ "ok": true, "initial_password": "<one-time password>" }`.
+The user must change this password at the next login.
 
 ### 2.3 `PATCH /users/:id`
 - **Auth:** JWT, role `admin`.

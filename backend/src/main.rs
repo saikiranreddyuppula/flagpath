@@ -5,6 +5,7 @@ use tokio::net::TcpListener;
 use tokio::signal;
 use tokio::sync::mpsc;
 
+use flagpath::db::Driver;
 use flagpath::middleware::rate_limit;
 
 #[tokio::main]
@@ -15,8 +16,11 @@ async fn main() -> anyhow::Result<()> {
 
     let pool = flagpath::db::connect(&cfg.database_url)
         .await
-        .with_context(|| format!("connecting to database {}", cfg.database_url))?;
-    flagpath::db::migrate(&pool).await.context("running migrations")?;
+        .context("connecting to database")?;
+    let driver = pool.kind;
+    flagpath::db::migrate(&pool)
+        .await
+        .context("running migrations")?;
 
     flagpath::auth::bootstrap_admin_if_needed(&pool)
         .await
@@ -48,7 +52,7 @@ async fn main() -> anyhow::Result<()> {
         .with_context(|| format!("binding {}", cfg.bind_addr))?;
     let local_addr = listener.local_addr()?;
 
-    print_banner(&cfg, &local_addr);
+    print_banner(cfg.dev, driver, &local_addr);
 
     // `into_make_service_with_connect_info` exposes the peer SocketAddr as a
     // request extension, which the login handler reads for IP-scoped rate
@@ -64,18 +68,15 @@ async fn main() -> anyhow::Result<()> {
     Ok(())
 }
 
-fn print_banner(cfg: &flagpath::config::Config, addr: &std::net::SocketAddr) {
-    let mode = if cfg.dev { "dev (proxy)" } else { "prod (embed)" };
+fn print_banner(dev: bool, driver: Driver, addr: &std::net::SocketAddr) {
+    let mode = if dev { "dev (proxy)" } else { "prod (embed)" };
     tracing::info!(
         addr = %addr,
         mode = mode,
-        database = %cfg.database_url,
+        database = ?driver,
         "Flagpath listening"
     );
-    println!(
-        "Flagpath listening on http://{addr}/  (mode: {mode}, db: {})",
-        cfg.database_url
-    );
+    println!("Flagpath listening on http://{addr}/  (mode: {mode}, db: {driver:?})");
 }
 
 async fn shutdown_signal() {
@@ -85,9 +86,7 @@ async fn shutdown_signal() {
 
     #[cfg(unix)]
     let terminate = async {
-        if let Ok(mut s) =
-            signal::unix::signal(signal::unix::SignalKind::terminate())
-        {
+        if let Ok(mut s) = signal::unix::signal(signal::unix::SignalKind::terminate()) {
             s.recv().await;
         }
     };

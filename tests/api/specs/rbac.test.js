@@ -90,6 +90,23 @@ describe('rbac roles + permissions', () => {
     expect(after.body.items.find(x => x.key === key)).toBeFalsy();
   });
 
+  it('returns generated passwords only in the admin create and reset responses', async () => {
+    const created = await request('POST', '/api/v1/users', {
+      token,
+      body: { email: `${uniqKey('invite')}@flagpath.local`, role: 'member' },
+    });
+    expect(created.status).toBe(201);
+    expect(created.body.initial_password?.length).toBe(16);
+    expect(created.body.user.initial_password).toBeUndefined();
+    const reset = await request('POST', `/api/v1/users/${created.body.user.id}/reset-password`, { token });
+    expect(reset.status).toBe(200);
+    expect(reset.body.initial_password?.length).toBe(16);
+    expect(reset.body.initial_password === created.body.initial_password).toBe(false);
+    const users = await request('GET', '/api/v1/users', { token });
+    expect(users.status).toBe(200);
+    expect(JSON.stringify(users.body).includes('initial_password')).toBe(false);
+  });
+
   it('full role + user lifecycle: create user, assign editor role, deactivate, login is 403', async () => {
     const tempPwd = 'TempPass!1234';
     const email = `rbac-${Date.now()}@flagpath.local`;
@@ -98,6 +115,7 @@ describe('rbac roles + permissions', () => {
       body: { email, role: 'member', initial_password: tempPwd },
     });
     expect(cu.status).toBe(201);
+    expect(cu.body.initial_password).toBeUndefined();
     const userId = cu.body.user.id;
 
     // Find the seeded editor role.

@@ -6,7 +6,6 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde::Deserialize;
 use serde_json::json;
-use tracing::info;
 
 use crate::audit;
 use crate::auth::password;
@@ -110,18 +109,6 @@ async fn create(
     .await
     .map_err(ApiError::from)?;
 
-    if !body.send_invite.unwrap_or(false) {
-        info!(
-            "Invited user {} (role={}) — temporary password: {}",
-            user.email, user.role, plaintext
-        );
-    } else {
-        info!(
-            "Invited user {} (role={}) — TODO: email integration; password not yet delivered",
-            user.email, user.role,
-        );
-    }
-
     audit::log(
         &state,
         Some(&actor.id),
@@ -134,7 +121,11 @@ async fn create(
     )
     .await;
 
-    Ok((StatusCode::CREATED, Json(json!({ "user": redact(&user) }))))
+    let mut response = json!({ "user": redact(&user) });
+    if body.initial_password.as_deref().unwrap_or_default().is_empty() {
+        response["initial_password"] = json!(plaintext);
+    }
+    Ok((StatusCode::CREATED, Json(response)))
 }
 
 #[derive(Debug, Deserialize)]
@@ -408,11 +399,6 @@ async fn reset_password(
         .await
         .map_err(ApiError::from)?;
 
-    info!(
-        "Admin {} reset password for {} — temporary password: {}",
-        actor.id, target.email, plaintext
-    );
-
     audit::log(
         &state,
         Some(&actor.id),
@@ -425,7 +411,7 @@ async fn reset_password(
     )
     .await;
 
-    Ok(Json(json!({ "ok": true })))
+    Ok(Json(json!({ "ok": true, "initial_password": plaintext })))
 }
 
 fn redact(u: &User) -> serde_json::Value {

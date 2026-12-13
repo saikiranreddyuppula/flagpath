@@ -54,7 +54,8 @@ nohup.out
 sdks/python/.pytest_cache/
 tests/e2e/.flagpath-creds.json
 tests/e2e/.flagpath-state.json
-.flagpath-jwt-secret
-backend/.flagpath-jwt-secret
+.*-jwt-secret
+.flagpath-*.tmp
+bootstrap-password
 tests/playwright-report/
 tests/e2e/pw-uat-temp.mjs

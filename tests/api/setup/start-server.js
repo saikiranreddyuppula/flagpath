@@ -23,9 +23,11 @@ export async function startServer({ port = 8091, sdkRateLimitRps = 1000, sdkRate
     SDK_RATE_LIMIT_BURST: String(sdkRateLimitBurst),
   };
 
+  // Tests use a disposable database and capture its bootstrap value in memory.
+  delete env.BOOTSTRAP_PASSWORD_FILE;
   const proc = spawn(
     'cargo',
-    ['run', '--quiet'],
+    ['run', '--quiet', '--locked', '--no-default-features'],
     {
       cwd: BACKEND_DIR,
       env,
@@ -58,7 +60,7 @@ export async function startServer({ port = 8091, sdkRateLimitRps = 1000, sdkRate
   }
   if (!healthy) {
     try { proc.kill('SIGKILL'); } catch {}
-    throw new Error(`server did not become healthy on ${baseURL}\n--- log dump ---\n${buffer}`);
+    throw new Error(`server did not become healthy on ${baseURL} (exit ${proc.exitCode})`);
   }
   // Give the bootstrap log a beat to flush.
   for (let i = 0; i < 30 && !bootstrapPassword; i++) {
@@ -66,7 +68,7 @@ export async function startServer({ port = 8091, sdkRateLimitRps = 1000, sdkRate
   }
   if (!bootstrapPassword) {
     try { proc.kill('SIGKILL'); } catch {}
-    throw new Error(`did not capture bootstrap password\n--- log dump ---\n${buffer}`);
+    throw new Error('did not capture bootstrap password');
   }
 
   return {

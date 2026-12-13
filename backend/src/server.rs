@@ -84,7 +84,17 @@ pub fn app(state: AppState) -> anyhow::Result<Router> {
             .allow_headers(Any)
             .allow_origin(Any)
     } else {
-        let mut layer = CorsLayer::new()
+        let origins = state
+            .config
+            .allowed_origins
+            .iter()
+            .map(|origin| origin.parse::<HeaderValue>())
+            .collect::<Result<Vec<_>, _>>()?;
+        anyhow::ensure!(
+            !origins.iter().any(|origin| origin == "*"),
+            "ALLOWED_ORIGINS expects specific origins, or leave it empty to allow all"
+        );
+        CorsLayer::new()
             .allow_methods([
                 Method::GET,
                 Method::POST,
@@ -92,13 +102,8 @@ pub fn app(state: AppState) -> anyhow::Result<Router> {
                 Method::DELETE,
                 Method::OPTIONS,
             ])
-            .allow_headers(Any);
-        for origin in &state.config.allowed_origins {
-            if let Ok(hv) = origin.parse::<axum::http::HeaderValue>() {
-                layer = layer.allow_origin(hv);
-            }
-        }
-        layer
+            .allow_headers(Any)
+            .allow_origin(origins)
     };
 
     // Defense-in-depth response headers. The first three (`nosniff`, `DENY`,
@@ -147,8 +152,12 @@ pub fn app(state: AppState) -> anyhow::Result<Router> {
     Ok(router)
 }
 
-async fn health() -> impl IntoResponse {
-    "ok"
+async fn health(axum::extract::State(state): axum::extract::State<AppState>) -> impl IntoResponse {
+    let check = sqlx::query("SELECT 1").execute(state.db().inner());
+    match tokio::time::timeout(Duration::from_secs(2), check).await {
+        Ok(Ok(_)) => (axum::http::StatusCode::OK, "ok"),
+        _ => (axum::http::StatusCode::SERVICE_UNAVAILABLE, "unavailable"),
+    }
 }
 
 async fn fallback(
