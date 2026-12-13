@@ -5,7 +5,7 @@
 //!   Foundation's JWT middleware inserts an [`AuthUser`] into the request
 //!   extensions; this extractor pulls it out for handlers that opt in.
 //! - [`bootstrap_admin_if_needed`]: idempotent bootstrap for the first-run
-//!   admin user. Logs the random plaintext exactly once at INFO.
+//!   admin user. Writes the password to BOOTSTRAP_PASSWORD_FILE if set.
 //! - [`password`] / [`login`] / [`api_key_lookup`]: domain helpers used by the
 //!   API handlers.
 //!
@@ -21,6 +21,9 @@ pub use api_key_lookup::{
     lookup_api_key, require_scope, ApiKeyContext as ApiKeyAuth, ApiKeyContext,
 };
 
+use std::path::Path;
+
+use anyhow::Context;
 use axum::extract::FromRequestParts;
 use axum::http::request::Parts;
 use serde::{Deserialize, Serialize};
@@ -126,10 +129,9 @@ impl AuthUser {
             return true;
         }
         let mut all: Vec<String> = Vec::new();
-        if let Ok(roles) = crate::models::ProjectRoleBinding::roles_for_user_project(
-            db, &self.id, project_id,
-        )
-        .await
+        if let Ok(roles) =
+            crate::models::ProjectRoleBinding::roles_for_user_project(db, &self.id, project_id)
+                .await
         {
             for r in &roles {
                 for p in &r.permissions {
@@ -139,10 +141,8 @@ impl AuthUser {
                 }
             }
         }
-        if let Ok(roles) = crate::models::TeamRoleBinding::roles_for_user_project(
-            db, &self.id, project_id,
-        )
-        .await
+        if let Ok(roles) =
+            crate::models::TeamRoleBinding::roles_for_user_project(db, &self.id, project_id).await
         {
             for r in &roles {
                 for p in &r.permissions {
@@ -190,11 +190,14 @@ where
 /// Called once on server startup. If there is any existing user, this is a
 /// no-op. Otherwise it generates a 16-char random password, hashes it, and
 /// inserts the bootstrap admin (`admin@flagpath.local`) with
-/// `must_change_password = true`. The plaintext password is logged at INFO
-/// exactly once — the operator must capture it from the logs and use it on
-/// first login. Also seeds the three system roles (`admin`/`editor`/`viewer`)
-/// and assigns the bootstrap admin to the `admin` role.
+/// `must_change_password = true`. BOOTSTRAP_PASSWORD_FILE is an output path,
+/// never an input. Only when unset is the password logged once at INFO.
 pub async fn bootstrap_admin_if_needed(db: &DbPool) -> anyhow::Result<()> {
+    let output = std::env::var_os("BOOTSTRAP_PASSWORD_FILE");
+    bootstrap_admin(db, output.as_deref().map(Path::new)).await
+}
+
+async fn bootstrap_admin(db: &DbPool, output: Option<&Path>) -> anyhow::Result<()> {
     // Always seed system roles first (idempotent).
     crate::tasks::seed_system_roles(db).await?;
 
@@ -205,9 +208,25 @@ pub async fn bootstrap_admin_if_needed(db: &DbPool) -> anyhow::Result<()> {
         return Ok(());
     }
 
+    if let Some(path) = output {
+        anyhow::ensure!(
+            !path.to_string_lossy().trim().is_empty(),
+            "BOOTSTRAP_PASSWORD_FILE cannot be blank"
+        );
+    }
     let plaintext = password::random_password(16);
-    let hash = password::hash(&plaintext)
-        .map_err(|e| anyhow::anyhow!("argon2 hash failed: {e}"))?;
+    let hash = password::hash(&plaintext)?;
+
+    // Publish before insertion: even if startup stops after the INSERT, the
+    // password is recoverable and the next boot can backfill the role.
+    if let Some(path) = output {
+        crate::config::write_new_secret(path, &plaintext).with_context(|| {
+            format!(
+                "cannot create BOOTSTRAP_PASSWORD_FILE at {}; use a new path in a writable directory",
+                path.display()
+            )
+        })?;
+    }
 
     let new_user = User::create(
         db,
@@ -219,16 +238,143 @@ pub async fn bootstrap_admin_if_needed(db: &DbPool) -> anyhow::Result<()> {
             name: Some("admin".into()),
         },
     )
-    .await?;
+    .await;
+
+    // User::create also reads the row back. Never discard the password if
+    // the insert may already have committed.
+    if let (Err(_), Some(path)) = (&new_user, output) {
+        if matches!(User::count(db).await, Ok(0)) {
+            std::fs::remove_file(path).context("cleaning up unused BOOTSTRAP_PASSWORD_FILE")?;
+        }
+    }
+    let new_user = new_user?;
+
+    if let Some(path) = output {
+        info!(path = %path.display(), "Initial admin credentials saved; remove the file after changing the password");
+    } else {
+        info!("Bootstrap admin password: {plaintext}");
+    }
 
     // Attach the bootstrap admin to the freshly-seeded `admin` role.
     if let Some(admin_role) = crate::models::Role::get_by_key(db, "admin").await? {
         crate::models::UserRole::assign(db, &new_user.id, &admin_role.id).await?;
     }
 
-    info!("Bootstrap admin password: {plaintext}");
-    info!(
-        "Username: admin@flagpath.local — change the password immediately on first login.",
-    );
+    info!("Username: admin@flagpath.local — change the password immediately on first login.");
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::config::tests::TestDir;
+    use std::fs;
+
+    async fn database(dir: &TestDir) -> DbPool {
+        let path = dir.0.join("flagpath.db");
+        let db = crate::db::connect(&format!("sqlite://{}?mode=rwc", path.display()))
+            .await
+            .unwrap();
+        crate::db::migrate(&db).await.unwrap();
+        db
+    }
+
+    #[tokio::test]
+    async fn bootstrap_password_is_recoverable_and_never_reissued() {
+        let dir = TestDir::new();
+        let path = dir.0.join("admin-password");
+        let db = database(&dir).await;
+        bootstrap_admin(&db, Some(&path)).await.unwrap();
+        let password = fs::read_to_string(&path).unwrap();
+        assert_eq!(password.len(), 16);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            assert_eq!(
+                fs::metadata(&path).unwrap().permissions().mode() & 0o777,
+                0o600
+            );
+        }
+        db.close().await;
+
+        let db = database(&dir).await;
+        bootstrap_admin(&db, Some(&path)).await.unwrap();
+        assert!(fs::read_to_string(&path).unwrap() == password);
+        fs::remove_file(&path).unwrap();
+        bootstrap_admin(&db, Some(&path)).await.unwrap();
+        assert!(!path.exists());
+        assert_eq!(User::count(&db).await.unwrap(), 1);
+        let admin = User::get_by_email(&db, "admin@flagpath.local")
+            .await
+            .unwrap()
+            .unwrap();
+        assert!(admin.must_change_password);
+        assert!(password::verify(&password, &admin.password_hash).unwrap());
+        db.close().await;
+    }
+
+    #[tokio::test]
+    async fn unusable_output_never_creates_an_inaccessible_admin() {
+        let dir = TestDir::new();
+        let db = database(&dir).await;
+        let path = dir.0.join("admin-password");
+        let missing = dir.0.join("missing/password");
+        fs::write(&path, "keep").unwrap();
+        for output in [path.as_path(), missing.as_path(), Path::new("")] {
+            assert!(bootstrap_admin(&db, Some(output)).await.is_err());
+            assert_eq!(User::count(&db).await.unwrap(), 0);
+        }
+        assert_eq!(fs::read_to_string(&path).unwrap(), "keep");
+        db.close().await;
+    }
+
+    #[tokio::test]
+    async fn failed_insert_allows_retry_without_manual_cleanup() {
+        let dir = TestDir::new();
+        let db = database(&dir).await;
+        let path = dir.0.join("admin-password");
+        sqlx::query(
+            "CREATE TRIGGER reject_admin BEFORE INSERT ON users BEGIN SELECT RAISE(ABORT, 'test'); END"
+        )
+        .execute(db.inner())
+        .await
+        .unwrap();
+        assert!(bootstrap_admin(&db, Some(&path)).await.is_err());
+        assert!(!path.exists());
+        sqlx::query("DROP TRIGGER reject_admin")
+            .execute(db.inner())
+            .await
+            .unwrap();
+        bootstrap_admin(&db, Some(&path)).await.unwrap();
+        assert!(path.is_file());
+        db.close().await;
+    }
+
+    #[tokio::test]
+    async fn restart_repairs_interrupted_role_assignment_without_resetting_password() {
+        let dir = TestDir::new();
+        let db = database(&dir).await;
+        let path = dir.0.join("admin-password");
+        sqlx::query(
+            "CREATE TRIGGER reject_role BEFORE INSERT ON user_roles BEGIN SELECT RAISE(ABORT, 'test'); END"
+        )
+        .execute(db.inner())
+        .await
+        .unwrap();
+        assert!(bootstrap_admin(&db, Some(&path)).await.is_err());
+        let password = fs::read_to_string(&path).unwrap();
+        sqlx::query("DROP TRIGGER reject_role")
+            .execute(db.inner())
+            .await
+            .unwrap();
+        bootstrap_admin(&db, Some(&path)).await.unwrap();
+        let admin = User::get_by_email(&db, "admin@flagpath.local")
+            .await
+            .unwrap()
+            .unwrap();
+        assert!(password::verify(&password, &admin.password_hash).unwrap());
+        let roles = UserRole::roles_for_user(&db, &admin.id).await.unwrap();
+        assert!(roles.iter().any(|r| r.key == "admin"));
+        db.close().await;
+    }
 }

@@ -8,6 +8,32 @@ It ships as a Rust backend with an embedded React dashboard, SQLite by default,
 Postgres and MySQL support, OpenFeature-oriented SDKs, local SDK evaluation, and
 a blue shadcn/ui dashboard built for day-to-day flag operations.
 
+## Run With Docker
+
+Use Docker Compose v2 on Linux AMD64 or ARM64, including Docker Desktop.
+The image is private. Sign in to GHCR with your GitHub username and a
+[classic token with only `read:packages`](https://github.com/settings/tokens/new?scopes=read:packages)
+at Docker's password prompt. Your account needs access to the package.
+
+```bash
+docker login ghcr.io -u YOUR_GITHUB_USERNAME
+docker compose -p flagpath up -d --wait
+docker compose -p flagpath exec flagpath cat /data/bootstrap-password
+```
+
+Run these commands from the directory containing the
+[release's compose.yaml](https://github.com/saikiranreddyuppula/flagpath/releases/download/v0.1.0/compose.yaml).
+Open [the dashboard](http://localhost:8080), sign in as `admin@flagpath.local`,
+and change the generated password. Then remove the initial password file.
+
+```bash
+docker compose -p flagpath exec flagpath rm /data/bootstrap-password
+```
+
+The named volume persists across container replacement. Avoid `down -v` on a
+deployment. See the [Docker guide](docs/DOCKER.md) for `docker run`, HTTPS,
+storage, backups, upgrades, rollback, and release verification.
+
 ## Why Flagpath
 
 Existing products are powerful, but they can be heavy for small teams:
@@ -27,8 +53,8 @@ fast local evaluation, and a dashboard that stays focused on flags.
 - One Rust service for API and dashboard.
 - React 18 dashboard in plain JavaScript, Vite, Tailwind, and shadcn/ui.
 - SQLite by default, with Postgres and MySQL selected by `DATABASE_URL`.
-- Bootstrap admin flow: first password is printed once to logs, then forced
-  password change.
+- First login requires a password change. Docker writes the initial password
+  to a private file. Local development prints it once.
 - Global RBAC with built-in `admin`, `editor`, and `viewer` roles plus custom
   roles.
 - Users can be invited, assigned roles, activated, and deactivated. Users are
@@ -69,9 +95,9 @@ flagpath/
 `-- docs/                 # API, product spec, design, RBAC, research notes
 ```
 
-## Requirements
+## Source Build Requirements
 
-- Rust 1.77+
+- Rust 1.95 (tested with the committed lockfile)
 - Node.js 20+
 - npm 10+
 - Go 1.22+ for the canonical evaluator and Go SDK
@@ -80,7 +106,7 @@ flagpath/
 - Optional: Maven for Java SDK tests
 - Optional: Python 3.10+ for Python SDK tests
 
-## Quick Start
+## Development Quick Start
 
 ```bash
 git clone https://github.com/saikiranreddyuppula/flagpath.git
@@ -120,16 +146,15 @@ Build the dashboard, evaluator artifact, and release backend:
 Run the release binary:
 
 ```bash
-JWT_SECRET="$(openssl rand -hex 48)" \
-BIND_ADDR=0.0.0.0:8080 \
+BIND_ADDR=127.0.0.1:8080 \
+BOOTSTRAP_PASSWORD_FILE=./bootstrap-password \
 DATABASE_URL="sqlite://flagpath.db?mode=rwc" \
 ./backend/target/release/flagpath
 ```
 
-The release binary embeds `frontend/dist` for the dashboard. Database migrations
-are currently loaded from `backend/migrations/{sqlite,postgres,mysql}` at
-startup, so keep the migrations directory available when running from a source
-checkout or deployment bundle.
+The release binary embeds the dashboard and all three sets of SQL migrations.
+Keep the working directory persistent and private. Read `./bootstrap-password`
+once and remove it after changing the password.
 
 ## Database Configuration
 
@@ -170,6 +195,7 @@ Migrations are run automatically on startup.
 | `BIND_ADDR` | `0.0.0.0:8080` | HTTP bind address for API and dashboard |
 | `DATABASE_URL` | `sqlite://flagpath.db?mode=rwc` | SQLite, Postgres, or MySQL connection string |
 | `JWT_SECRET` | generated in `.flagpath-jwt-secret` | HS256 JWT signing secret |
+| `BOOTSTRAP_PASSWORD_FILE` | unset locally, `/data/bootstrap-password` in Docker | New file for the generated password on first boot. When unset the password is logged once. |
 | `JWT_TTL_HOURS` | `24` | Dashboard JWT lifetime |
 | `ALLOWED_ORIGINS` | empty | Comma-separated CORS allow-list; empty allows all in current dev-friendly mode |
 | `LOG_FORMAT` | `auto` | `auto`, plain text, or JSON-oriented tracing output |
@@ -183,9 +209,8 @@ Migrations are run automatically on startup.
 | `ENABLE_HSTS` | false | Adds HSTS header when serving behind HTTPS |
 | `FLAGPATH_STALE_THRESHOLD_DAYS` | backend task default | Stale-flag detection threshold |
 
-For production, set `JWT_SECRET` explicitly. The auto-generated secret is useful
-for local development, but a multi-node deployment needs the same secret on
-every node.
+For one instance, persist the generated signing key with the database.
+If you supply `JWT_SECRET` through a secret manager, keep it stable across restarts.
 
 ## Authentication And Users
 
@@ -492,13 +517,9 @@ cargo build --manifest-path backend/Cargo.toml --release
 
 ### No bootstrap password appears
 
-The bootstrap password is printed only when the users table is empty. If you are
-using SQLite locally and want a fresh bootstrap flow, stop the server and remove
-the local database:
-
-```bash
-rm -f backend/flagpath.db flagpath.db
-```
+The bootstrap password is generated only when there are no users. In Docker
+check `/data/bootstrap-password` on the first boot. If the instance already has
+users, use the existing account or ask another admin for a password reset.
 
 ### Login rate limits behave oddly behind a proxy
 

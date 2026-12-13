@@ -1,0 +1,20 @@
+services:
+  flagpath:
+    image: ${FLAGPATH_IMAGE:-ghcr.io/saikiranreddyuppula/flagpath:0.1.0}
+    ports:
+      - "127.0.0.1:${FLAGPATH_PORT:-8080}:8080"
+    volumes:
+      - data:/data
+    environment:
+      ALLOWED_ORIGINS: "${ALLOWED_ORIGINS:-http://localhost:${FLAGPATH_PORT:-8080},http://127.0.0.1:${FLAGPATH_PORT:-8080}}"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=32m
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    stop_grace_period: 30s
+
+volumes:
+  data:
