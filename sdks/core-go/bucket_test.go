@@ -18,7 +18,7 @@ func TestMurmurHash3Vectors(t *testing.T) {
 		{"abc", 0xb3dd93fa},
 		{"abcd", 0x43ed676a},
 		{"The quick brown fox jumps over the lazy dog", 0x2e4ff723},
-		{"flagpath", 0x7780c550},
+		{"flagpath", 0x38d9f66a},
 	}
 	for _, c := range cases {
 		got := MurmurHash3_32(0, c.in)

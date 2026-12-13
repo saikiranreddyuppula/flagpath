@@ -27,7 +27,7 @@ wasm-tinygo:
 	tinygo build -o $(WASM_OUT) -target=wasi -no-debug ./cmd/wasm
 
 wasm-go:
-	GOOS=js GOARCH=wasm go build -o $(WASM_OUT) ./cmd/wasm
+	GOOS=js GOARCH=wasm go build -trimpath -buildvcs=false -o $(WASM_OUT) ./cmd/wasm
 
 test:
 	go test ./...

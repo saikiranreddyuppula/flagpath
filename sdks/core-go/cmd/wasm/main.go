@@ -1,7 +1,7 @@
 // Build with either:
 //
 //	tinygo build -o ../../dist/core.wasm -target=wasi .   (preferred — WASI artifact, callable from Python/Java/Rust hosts)
-//	GOOS=js GOARCH=wasm go build -o ../../dist/core.wasm . (fallback — js/wasm artifact, callable from browser/Node only)
+//	GOOS=js GOARCH=wasm go build -trimpath -buildvcs=false -o ../../dist/core.wasm . (fallback for browser/Node)
 //
 // The build constraints in main_js.go and main_wasi.go select the right
 // entrypoint. This file is a no-op stub for native (non-wasm) builds so that
