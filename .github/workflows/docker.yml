@@ -5,12 +5,18 @@ on:
     branches: [main]
   push:
     tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      retry_run_id:
+        description: Failed tag run with successful tests and both unexpired image artifacts
+        type: string
+        required: true
 
 permissions:
   contents: read
 
 concurrency:
-  group: docker-${{ github.ref }}
+  group: docker-${{ github.event_name == 'pull_request' && github.ref || 'private-release' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -18,6 +24,7 @@ env:
 
 jobs:
   test:
+    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     env:
@@ -36,6 +43,7 @@ jobs:
       - run: npm test --prefix tests/api
 
   build:
+    if: github.event_name != 'workflow_dispatch'
     strategy:
       fail-fast: false
       matrix:
@@ -78,70 +86,118 @@ jobs:
 
   publish:
     needs: [test, build]
-    if: github.event_name == 'push' && github.event.repository.private && github.repository == 'saikiranreddyuppula/flagpath'
+    if: >-
+      !cancelled() && github.event.repository.private && github.repository == 'saikiranreddyuppula/flagpath' &&
+      ((github.event_name == 'push' && needs.test.result == 'success' && needs.build.result == 'success') ||
+       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
+      actions: read
       contents: read
       packages: write
     outputs:
       digest: ${{ steps.push.outputs.digest }}
+      tag: ${{ steps.target.outputs.tag }}
+      revision: ${{ steps.target.outputs.revision }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           fetch-depth: 0
           persist-credentials: false
       - name: Require a versioned main commit and a private target
+        id: target
         env:
           GH_TOKEN: ${{ github.token }}
+          RETRY: ${{ inputs.retry_run_id }}
         run: |
-          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          git merge-base --is-ancestor HEAD origin/main
+          set -euo pipefail
+          tag="$GITHUB_REF_NAME"
+          revision="$GITHUB_SHA"
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            [[ "$RETRY" =~ ^[0-9]+$ ]]
+            run="repos/$GITHUB_REPOSITORY/actions/runs/$RETRY"
+            gh api "$run" > "$RUNNER_TEMP/run.json"
+            jq -e --arg repo "$GITHUB_REPOSITORY" '
+              .event == "push" and .conclusion == "failure" and .head_repository.full_name == $repo
+              and .path == ".github/workflows/docker.yml"
+            ' "$RUNNER_TEMP/run.json"
+            tag=$(jq -r .head_branch "$RUNNER_TEMP/run.json")
+            revision=$(jq -r .head_sha "$RUNNER_TEMP/run.json")
+            gh api "$run/jobs" | jq -e '
+              [.jobs[] | select(.conclusion == "success") | .name] as $passed |
+              (["test", "build (arm64, ubuntu-24.04-arm)", "build (amd64, ubuntu-24.04)"] - $passed) == []
+              and any(.jobs[]; .name == "publish" and .conclusion == "failure")
+            '
+          fi
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$(git rev-parse "refs/tags/$tag^{commit}")" = "$revision"
+          git merge-base --is-ancestor "$revision" origin/main
+          git switch --detach "$revision"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "revision=$revision" >> "$GITHUB_OUTPUT"
           version=$(sed -n 's/^version = "\(.*\)"$/\1/p' backend/Cargo.toml)
-          test "v$version" = "$GITHUB_REF_NAME"
+          test "v$version" = "$tag"
           test "$(docker compose config --images)" = "$IMAGE:$version"
           test "$(gh api "repos/$GITHUB_REPOSITORY" --jq .visibility)" = private
           package="users/$GITHUB_REPOSITORY_OWNER/packages/container/flagpath"
-          if gh api "$package" > package.json; then
-            jq -e --arg repo "$GITHUB_REPOSITORY" \
-              '.visibility == "private" and .repository.full_name == $repo' package.json
-            gh api --paginate "$package/versions?per_page=100" --jq '.[].metadata.container.tags[]' > tags
-            if grep -Fxq "$version" tags; then echo "Version already published"; exit 1; fi
-          else
-            jq -e '.message == "Package not found." or .message == "Not Found"' package.json
-          fi
+          gh api "$package" > "$RUNNER_TEMP/package.json"
+          jq '{name,visibility,package_type,source:.repository.full_name}' "$RUNNER_TEMP/package.json"
+          jq -e --arg repo "$GITHUB_REPOSITORY" '
+            .visibility == "private" and .package_type == "container" and .name == "flagpath"
+            and (.repository.full_name == null or .repository.full_name == $repo)
+          ' "$RUNNER_TEMP/package.json"
+          # The Packages API may omit the source repository. Verify continuity
+          # with the first private release independently of that optional field.
+          gh api --paginate "$package/versions?per_page=100" |
+            jq -r '.[] | [.name, .metadata.container.tags[]] | @tsv' > "$RUNNER_TEMP/tags"
+          original=sha256:eee1a1058afa3a6fe7ee6ab89d6cb79135929aefcdb6e116d37755dab22fb4a4
+          grep -F "$original" "$RUNNER_TEMP/tags" | tr '\t' '\n' | grep -Fx 0.1.0
+          if tr '\t' '\n' < "$RUNNER_TEMP/tags" | grep -Fx "$version"; then echo "Version already published"; exit 1; fi
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.retry_run_id || github.run_id }}
           pattern: image-*
           merge-multiple: true
           path: images
       - name: Assemble the two tested images
+        env:
+          REVISION: ${{ steps.target.outputs.revision }}
+          TAG: ${{ steps.target.outputs.tag }}
         run: |
           podman manifest create localhost/flagpath:release
           for arch in amd64 arm64; do
             podman load -i "images/$arch.tar"
             image="localhost/flagpath-$arch:build"
             test "$(podman image inspect "$image" --format '{{.Architecture}}')" = "$arch"
+            test "$(podman image inspect "$image" --format '{{index .Labels "org.opencontainers.image.revision"}}')" = "$REVISION"
+            test "$(podman image inspect "$image" --format '{{index .Labels "org.opencontainers.image.version"}}')" = "$TAG"
             podman manifest add localhost/flagpath:release "containers-storage:$image"
           done
       - name: Publish only the versioned manifest
         id: push
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.target.outputs.tag }}
         run: |
           echo "$GH_TOKEN" | podman login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          if podman manifest inspect "docker://$IMAGE:${GITHUB_REF_NAME#v}" >/dev/null 2>&1; then
+          if podman manifest inspect "docker://$IMAGE:${TAG#v}" >/dev/null 2>&1; then
             echo "Version already published"
             exit 1
           fi
           # Keep Docker's image configuration, including HEALTHCHECK.
-          podman manifest push --all --format v2s2 --digestfile digest localhost/flagpath:release "docker://$IMAGE:${GITHUB_REF_NAME#v}"
+          podman manifest push --all --format v2s2 --digestfile digest localhost/flagpath:release "docker://$IMAGE:${TAG#v}"
           echo "digest=$(cat digest)" >> "$GITHUB_OUTPUT"
           echo "$IMAGE@$(cat digest)" >> "$GITHUB_STEP_SUMMARY"
           echo "$IMAGE@$(cat digest)"
 
   verify:
     needs: publish
+    if: "!cancelled() && needs.publish.result == 'success'"
+    env:
+      TAG: ${{ needs.publish.outputs.tag }}
+      REVISION: ${{ needs.publish.outputs.revision }}
     strategy:
       matrix:
         runner: [ubuntu-24.04, ubuntu-24.04-arm]
@@ -153,6 +209,7 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
+          ref: ${{ needs.publish.outputs.revision }}
           persist-credentials: false
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         with:
@@ -163,10 +220,10 @@ jobs:
         env:
           DIGEST: ${{ needs.publish.outputs.digest }}
         run: |
-          release="$IMAGE:${GITHUB_REF_NAME#v}"
+          release="$IMAGE:${TAG#v}"
           docker pull "$release"
           docker image inspect --format '{{json .RepoDigests}}' "$release" | jq -e --arg ref "$IMAGE@$DIGEST" 'index($ref) != null'
-          test "$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$release")" = "$GITHUB_SHA"
+          test "$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$release")" = "$REVISION"
           scripts/docker-smoke.sh "$release"
       - name: Verify external databases on the pulled image
         if: matrix.runner == 'ubuntu-24.04'
@@ -174,11 +231,12 @@ jobs:
         run: |
           docker pull -q postgres:16-alpine
           docker pull -q mysql:8.4
-          node scripts/docker-db-smoke.mjs "$IMAGE:${GITHUB_REF_NAME#v}" postgres
-          node scripts/docker-db-smoke.mjs "$IMAGE:${GITHUB_REF_NAME#v}" mysql
+          node scripts/docker-db-smoke.mjs "$IMAGE:${TAG#v}" postgres
+          node scripts/docker-db-smoke.mjs "$IMAGE:${TAG#v}" mysql
 
   release:
     needs: [publish, verify]
+    if: "!cancelled() && needs.publish.result == 'success' && needs.verify.result == 'success'"
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -186,29 +244,31 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
+          ref: ${{ needs.publish.outputs.revision }}
           persist-credentials: false
       - name: Attach Compose to the verified release
         env:
           GH_TOKEN: ${{ github.token }}
           DIGEST: ${{ needs.publish.outputs.digest }}
+          TAG: ${{ needs.publish.outputs.tag }}
         run: |
           [[ "$DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
           test "$(gh api "repos/$GITHUB_REPOSITORY" --jq .visibility)" = private
-          sed -i "s|$IMAGE:${GITHUB_REF_NAME#v}|$IMAGE@$DIGEST|" compose.yaml
+          sed -i "s|$IMAGE:${TAG#v}|$IMAGE@$DIGEST|" compose.yaml
           test "$(docker compose config --images)" = "$IMAGE@$DIGEST"
-          gh release create "$GITHUB_REF_NAME" compose.yaml --verify-tag \
-            --title "Flagpath $GITHUB_REF_NAME" --notes-file - <<EOF
+          gh release create "$TAG" compose.yaml --verify-tag \
+            --title "Flagpath $TAG" --notes-file - <<EOF
           Private Docker image for Linux AMD64 and ARM64, verified on fresh runners.
           Verified SQLite persistence on both platforms and PostgreSQL 16 and MySQL 8.4
           startup, flag writes and persistence on AMD64.
 
-          \`$IMAGE:${GITHUB_REF_NAME#v}\`
+          \`$IMAGE:${TAG#v}\`
 
           \`$IMAGE@$DIGEST\`
 
           Download the digest-pinned Compose file below. After signing in to GHCR, run
           \`docker compose -p flagpath up -d --wait\` and open http://localhost:8080.
-          See [first login, backups and upgrades]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/docs/DOCKER.md).
+          See [first login, backups and upgrades]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$TAG/docs/DOCKER.md).
 
           [Build and pull verification]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)
           EOF
