@@ -5,7 +5,6 @@
 
 use std::time::Duration;
 
-use sqlx::Row;
 
 use crate::audit;
 use crate::models::{now_iso, ScheduledRollout};
@@ -27,22 +26,22 @@ pub async fn run(state: AppState) {
 
 pub async fn run_once(state: &AppState) -> anyhow::Result<()> {
     let now = now_iso();
-    let rows = sqlx::query(
+    let rows = state.db().query(
         "SELECT id FROM scheduled_rollouts WHERE status = 'pending' AND scheduled_for <= ?",
     )
     .bind(&now)
-    .fetch_all(&**state.db())
+    .fetch_all()
     .await?;
     for r in rows {
         let id: String = r.try_get("id")?;
         if let Err(e) = apply_one(state, &id).await {
             tracing::warn!(id = %id, error = %e, "scheduled rollout apply failed");
-            let _ = sqlx::query(
+            let _ = state.db().query(
                 "UPDATE scheduled_rollouts SET status = 'failed', error = ? WHERE id = ?",
             )
             .bind(e.to_string())
             .bind(&id)
-            .execute(&**state.db())
+            .execute()
             .await;
         }
     }
@@ -62,14 +61,14 @@ async fn apply_one(state: &AppState, id: &str) -> anyhow::Result<()> {
                 .get("enabled")
                 .and_then(|v| v.as_bool())
                 .ok_or_else(|| anyhow::anyhow!("toggle payload missing 'enabled'"))?;
-            sqlx::query(
+            state.db().query(
                 "UPDATE flag_states SET enabled = ?, updated_at = ? WHERE flag_id = ? AND environment_id = ?",
             )
-            .bind(if enabled { 1_i64 } else { 0_i64 })
+            .bind(enabled)
             .bind(now_iso())
             .bind(&sr.flag_id)
             .bind(&sr.environment_id)
-            .execute(&**state.db())
+            .execute()
             .await?;
         }
         "targeting" | "targeting_update" => {
@@ -81,7 +80,7 @@ async fn apply_one(state: &AppState, id: &str) -> anyhow::Result<()> {
                 .get("default_variant_override")
                 .and_then(|v| v.as_str())
                 .map(String::from);
-            sqlx::query(
+            state.db().query(
                 "UPDATE flag_states SET rules = ?, default_variant_override = ?, updated_at = ? \
                  WHERE flag_id = ? AND environment_id = ?",
             )
@@ -90,7 +89,7 @@ async fn apply_one(state: &AppState, id: &str) -> anyhow::Result<()> {
             .bind(now_iso())
             .bind(&sr.flag_id)
             .bind(&sr.environment_id)
-            .execute(&**state.db())
+            .execute()
             .await?;
         }
         other => {
@@ -98,12 +97,12 @@ async fn apply_one(state: &AppState, id: &str) -> anyhow::Result<()> {
         }
     }
 
-    sqlx::query(
+    state.db().query(
         "UPDATE scheduled_rollouts SET status = 'fired', fired_at = ? WHERE id = ?",
     )
     .bind(now_iso())
     .bind(id)
-    .execute(&**state.db())
+    .execute()
     .await?;
 
     audit::log(

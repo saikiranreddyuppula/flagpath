@@ -6,7 +6,6 @@
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
-use sqlx::Row;
 
 use crate::db::DbPool;
 use crate::models::role::Role;
@@ -35,7 +34,7 @@ pub struct TeamRoleBinding {
 }
 
 impl Team {
-    fn from_row(row: &sqlx::any::AnyRow) -> Result<Team, sqlx::Error> {
+    fn from_row(row: &crate::db::DbRow) -> Result<Team, sqlx::Error> {
         Ok(Team {
             id: row.try_get("id")?,
             name: row.try_get("name")?,
@@ -45,30 +44,30 @@ impl Team {
     }
 
     pub async fn list(db: &DbPool) -> Result<Vec<Team>, sqlx::Error> {
-        let rows = sqlx::query(
+        let rows = db.query(
             "SELECT id, name, description, created_at FROM teams ORDER BY name ASC",
         )
-        .fetch_all(&**db)
+        .fetch_all()
         .await?;
         rows.iter().map(Team::from_row).collect()
     }
 
     pub async fn get(db: &DbPool, id: &str) -> Result<Option<Team>, sqlx::Error> {
-        let row = sqlx::query(
+        let row = db.query(
             "SELECT id, name, description, created_at FROM teams WHERE id = ?",
         )
         .bind(id)
-        .fetch_optional(&**db)
+        .fetch_optional()
         .await?;
         row.as_ref().map(Team::from_row).transpose()
     }
 
     pub async fn get_by_name(db: &DbPool, name: &str) -> Result<Option<Team>, sqlx::Error> {
-        let row = sqlx::query(
+        let row = db.query(
             "SELECT id, name, description, created_at FROM teams WHERE name = ?",
         )
         .bind(name)
-        .fetch_optional(&**db)
+        .fetch_optional()
         .await?;
         row.as_ref().map(Team::from_row).transpose()
     }
@@ -80,14 +79,14 @@ impl Team {
     ) -> Result<Team, sqlx::Error> {
         let id = new_id();
         let now = now_iso();
-        sqlx::query(
+        db.query(
             "INSERT INTO teams (id, name, description, created_at) VALUES (?, ?, ?, ?)",
         )
         .bind(&id)
         .bind(name)
         .bind(description)
         .bind(&now)
-        .execute(&**db)
+        .execute()
         .await?;
         Team::get(db, &id).await?.ok_or(sqlx::Error::RowNotFound)
     }
@@ -107,11 +106,11 @@ impl Team {
             Some(d) => d.map(|s| s.to_string()),
             None => existing.description.clone(),
         };
-        sqlx::query("UPDATE teams SET name = ?, description = ? WHERE id = ?")
+        db.query("UPDATE teams SET name = ?, description = ? WHERE id = ?")
             .bind(&new_name)
             .bind(&new_desc)
             .bind(id)
-            .execute(&**db)
+            .execute()
             .await?;
         Team::get(db, id).await
     }
@@ -119,19 +118,19 @@ impl Team {
     pub async fn delete(db: &DbPool, id: &str) -> Result<bool, sqlx::Error> {
         // Cascade memberships + role bindings manually (sqlx::Any avoids FK
         // syntax differences across drivers).
-        sqlx::query("DELETE FROM team_users WHERE team_id = ?")
+        db.query("DELETE FROM team_users WHERE team_id = ?")
             .bind(id)
-            .execute(&**db)
+            .execute()
             .await?;
-        sqlx::query("DELETE FROM team_role_bindings WHERE team_id = ?")
+        db.query("DELETE FROM team_role_bindings WHERE team_id = ?")
             .bind(id)
-            .execute(&**db)
+            .execute()
             .await?;
-        let res = sqlx::query("DELETE FROM teams WHERE id = ?")
+        let res = db.query("DELETE FROM teams WHERE id = ?")
             .bind(id)
-            .execute(&**db)
+            .execute()
             .await?;
-        Ok(res.rows_affected() > 0)
+        Ok(res > 0)
     }
 }
 
@@ -141,12 +140,12 @@ impl TeamUser {
         team_id: &str,
         user_id: &str,
     ) -> Result<(), sqlx::Error> {
-        let res = sqlx::query(
+        let res = db.query(
             "INSERT INTO team_users (team_id, user_id) VALUES (?, ?)",
         )
         .bind(team_id)
         .bind(user_id)
-        .execute(&**db)
+        .execute()
         .await;
         match res {
             Ok(_) => Ok(()),
@@ -165,37 +164,37 @@ impl TeamUser {
         team_id: &str,
         user_id: &str,
     ) -> Result<bool, sqlx::Error> {
-        let res = sqlx::query(
+        let res = db.query(
             "DELETE FROM team_users WHERE team_id = ? AND user_id = ?",
         )
         .bind(team_id)
         .bind(user_id)
-        .execute(&**db)
+        .execute()
         .await?;
-        Ok(res.rows_affected() > 0)
+        Ok(res > 0)
     }
 
     pub async fn members(db: &DbPool, team_id: &str) -> Result<Vec<String>, sqlx::Error> {
-        let rows = sqlx::query("SELECT user_id FROM team_users WHERE team_id = ?")
+        let rows = db.query("SELECT user_id FROM team_users WHERE team_id = ?")
             .bind(team_id)
-            .fetch_all(&**db)
+            .fetch_all()
             .await?;
         let mut out = Vec::with_capacity(rows.len());
         for row in rows {
-            out.push(row.try_get::<String, _>("user_id")?);
+            out.push(row.try_get::<String>("user_id")?);
         }
         Ok(out)
     }
 
     /// Every team a user belongs to.
     pub async fn teams_for_user(db: &DbPool, user_id: &str) -> Result<Vec<Team>, sqlx::Error> {
-        let rows = sqlx::query(
+        let rows = db.query(
             "SELECT t.id, t.name, t.description, t.created_at \
              FROM teams t JOIN team_users tu ON tu.team_id = t.id \
              WHERE tu.user_id = ? ORDER BY t.name ASC",
         )
         .bind(user_id)
-        .fetch_all(&**db)
+        .fetch_all()
         .await?;
         rows.iter().map(Team::from_row).collect()
     }
@@ -208,13 +207,13 @@ impl TeamRoleBinding {
         project_id: &str,
         role_id: &str,
     ) -> Result<(), sqlx::Error> {
-        let res = sqlx::query(
+        let res = db.query(
             "INSERT INTO team_role_bindings (team_id, project_id, role_id) VALUES (?, ?, ?)",
         )
         .bind(team_id)
         .bind(project_id)
         .bind(role_id)
-        .execute(&**db)
+        .execute()
         .await;
         match res {
             Ok(_) => Ok(()),
@@ -234,27 +233,27 @@ impl TeamRoleBinding {
         project_id: &str,
         role_id: &str,
     ) -> Result<bool, sqlx::Error> {
-        let res = sqlx::query(
+        let res = db.query(
             "DELETE FROM team_role_bindings \
              WHERE team_id = ? AND project_id = ? AND role_id = ?",
         )
         .bind(team_id)
         .bind(project_id)
         .bind(role_id)
-        .execute(&**db)
+        .execute()
         .await?;
-        Ok(res.rows_affected() > 0)
+        Ok(res > 0)
     }
 
     pub async fn list_for_team(
         db: &DbPool,
         team_id: &str,
     ) -> Result<Vec<TeamRoleBinding>, sqlx::Error> {
-        let rows = sqlx::query(
+        let rows = db.query(
             "SELECT team_id, project_id, role_id FROM team_role_bindings WHERE team_id = ?",
         )
         .bind(team_id)
-        .fetch_all(&**db)
+        .fetch_all()
         .await?;
         let mut out = Vec::with_capacity(rows.len());
         for row in rows {
@@ -271,11 +270,11 @@ impl TeamRoleBinding {
         db: &DbPool,
         project_id: &str,
     ) -> Result<Vec<TeamRoleBinding>, sqlx::Error> {
-        let rows = sqlx::query(
+        let rows = db.query(
             "SELECT team_id, project_id, role_id FROM team_role_bindings WHERE project_id = ?",
         )
         .bind(project_id)
-        .fetch_all(&**db)
+        .fetch_all()
         .await?;
         let mut out = Vec::with_capacity(rows.len());
         for row in rows {
@@ -294,7 +293,7 @@ impl TeamRoleBinding {
         user_id: &str,
         project_id: &str,
     ) -> Result<Vec<Role>, sqlx::Error> {
-        let rows = sqlx::query(
+        let rows = db.query(
             "SELECT r.id, r.key, r.name, r.description, r.is_system, r.permissions, \
              r.created_at, r.updated_at \
              FROM roles r \
@@ -305,7 +304,7 @@ impl TeamRoleBinding {
         )
         .bind(user_id)
         .bind(project_id)
-        .fetch_all(&**db)
+        .fetch_all()
         .await?;
         let mut out = Vec::with_capacity(rows.len());
         for row in rows {

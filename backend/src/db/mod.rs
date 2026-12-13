@@ -1,8 +1,11 @@
-use std::ops::Deref;
 use std::path::Path;
 
 use sqlx::any::{install_default_drivers, AnyPoolOptions};
-use sqlx::AnyPool;
+use sqlx::mysql::MySqlPoolOptions;
+use sqlx::{AnyPool, MySqlPool};
+
+mod query;
+pub use query::DbRow;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Driver {
@@ -38,20 +41,23 @@ impl Driver {
 
 #[derive(Debug, Clone)]
 pub struct DbPool {
-    pool: AnyPool,
+    pool: Pool,
     pub kind: Driver,
 }
 
-impl DbPool {
-    pub fn inner(&self) -> &AnyPool {
-        &self.pool
-    }
+// SQLx Any cannot decode MySQL TINYINT(1) and treats TEXT as binary.
+#[derive(Debug, Clone)]
+enum Pool {
+    Any(AnyPool),
+    Mysql(MySqlPool),
 }
 
-impl Deref for DbPool {
-    type Target = AnyPool;
-    fn deref(&self) -> &Self::Target {
-        &self.pool
+impl DbPool {
+    pub async fn close(&self) {
+        match &self.pool {
+            Pool::Any(pool) => pool.close().await,
+            Pool::Mysql(pool) => pool.close().await,
+        }
     }
 }
 
@@ -63,15 +69,29 @@ pub async fn connect(url: &str) -> anyhow::Result<DbPool> {
         ensure_sqlite_file(url)?;
     }
 
-    let pool = AnyPoolOptions::new()
-        .max_connections(10)
-        .connect(url)
-        .await?;
+    let pool = match kind {
+        Driver::Mysql => Pool::Mysql(
+            MySqlPoolOptions::new()
+                .max_connections(10)
+                .connect(url)
+                .await?,
+        ),
+        _ => Pool::Any(
+            AnyPoolOptions::new()
+                .max_connections(10)
+                .connect(url)
+                .await?,
+        ),
+    };
     Ok(DbPool { pool, kind })
 }
 
 pub async fn migrate(db: &DbPool) -> anyhow::Result<()> {
-    db.kind.migrations().run(&db.pool).await?;
+    let migrations = db.kind.migrations();
+    match &db.pool {
+        Pool::Any(pool) => migrations.run(pool).await?,
+        Pool::Mysql(pool) => migrations.run(pool).await?,
+    }
     Ok(())
 }
 

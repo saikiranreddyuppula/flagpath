@@ -5,7 +5,6 @@
 //! the request is operating against that project. See docs/RBAC_SPEC.md.
 
 use serde::{Deserialize, Serialize};
-use sqlx::Row;
 
 use crate::db::DbPool;
 use crate::models::role::Role;
@@ -25,13 +24,13 @@ impl ProjectRoleBinding {
         project_id: &str,
         role_id: &str,
     ) -> Result<(), sqlx::Error> {
-        let res = sqlx::query(
+        let res = db.query(
             "INSERT INTO project_role_bindings (user_id, project_id, role_id) VALUES (?, ?, ?)",
         )
         .bind(user_id)
         .bind(project_id)
         .bind(role_id)
-        .execute(&**db)
+        .execute()
         .await;
         match res {
             Ok(_) => Ok(()),
@@ -51,16 +50,16 @@ impl ProjectRoleBinding {
         project_id: &str,
         role_id: &str,
     ) -> Result<bool, sqlx::Error> {
-        let res = sqlx::query(
+        let res = db.query(
             "DELETE FROM project_role_bindings \
              WHERE user_id = ? AND project_id = ? AND role_id = ?",
         )
         .bind(user_id)
         .bind(project_id)
         .bind(role_id)
-        .execute(&**db)
+        .execute()
         .await?;
-        Ok(res.rows_affected() > 0)
+        Ok(res > 0)
     }
 
     /// All `Role` rows attached to the given (user, project) tuple.
@@ -69,7 +68,7 @@ impl ProjectRoleBinding {
         user_id: &str,
         project_id: &str,
     ) -> Result<Vec<Role>, sqlx::Error> {
-        let rows = sqlx::query(
+        let rows = db.query(
             "SELECT r.id, r.key, r.name, r.description, r.is_system, r.permissions, \
              r.created_at, r.updated_at \
              FROM roles r \
@@ -79,7 +78,7 @@ impl ProjectRoleBinding {
         )
         .bind(user_id)
         .bind(project_id)
-        .fetch_all(&**db)
+        .fetch_all()
         .await?;
         let mut out = Vec::with_capacity(rows.len());
         for row in rows {
@@ -94,11 +93,11 @@ impl ProjectRoleBinding {
         db: &DbPool,
         user_id: &str,
     ) -> Result<Vec<ProjectRoleBinding>, sqlx::Error> {
-        let rows = sqlx::query(
+        let rows = db.query(
             "SELECT user_id, project_id, role_id FROM project_role_bindings WHERE user_id = ?",
         )
         .bind(user_id)
-        .fetch_all(&**db)
+        .fetch_all()
         .await?;
         let mut out = Vec::with_capacity(rows.len());
         for row in rows {
@@ -116,11 +115,11 @@ impl ProjectRoleBinding {
         db: &DbPool,
         project_id: &str,
     ) -> Result<Vec<ProjectRoleBinding>, sqlx::Error> {
-        let rows = sqlx::query(
+        let rows = db.query(
             "SELECT user_id, project_id, role_id FROM project_role_bindings WHERE project_id = ?",
         )
         .bind(project_id)
-        .fetch_all(&**db)
+        .fetch_all()
         .await?;
         let mut out = Vec::with_capacity(rows.len());
         for row in rows {
@@ -134,7 +133,7 @@ impl ProjectRoleBinding {
     }
 }
 
-fn role_from_row(row: &sqlx::any::AnyRow) -> Result<Role, sqlx::Error> {
+fn role_from_row(row: &crate::db::DbRow) -> Result<Role, sqlx::Error> {
     let perms_raw: String = row.try_get("permissions")?;
     let permissions: Vec<String> = serde_json::from_str(&perms_raw).unwrap_or_default();
     Ok(Role {

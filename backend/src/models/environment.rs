@@ -1,6 +1,5 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
-use sqlx::Row;
 
 use crate::db::DbPool;
 use crate::models::{
@@ -21,7 +20,7 @@ pub struct Environment {
 }
 
 impl Environment {
-    pub fn from_row(row: &sqlx::any::AnyRow) -> Result<Self, sqlx::Error> {
+    pub fn from_row(row: &crate::db::DbRow) -> Result<Self, sqlx::Error> {
         Ok(Environment {
             id: row.try_get("id")?,
             project_id: row.try_get("project_id")?,
@@ -29,7 +28,7 @@ impl Environment {
             name: row.try_get("name")?,
             color: row.try_get("color")?,
             require_approval: read_bool_pub(row, "require_approval")?,
-            sort_order: row.try_get::<i64, _>("sort_order")?,
+            sort_order: row.try_get::<i64>("sort_order")?,
             created_at: read_dt_pub(row, "created_at")?,
         })
     }
@@ -57,12 +56,12 @@ impl Environment {
         db: &DbPool,
         project_id: &str,
     ) -> Result<Vec<Environment>, sqlx::Error> {
-        let rows = sqlx::query(
+        let rows = db.query(
             "SELECT id, project_id, key, name, color, require_approval, sort_order, created_at \
              FROM environments WHERE project_id = ? ORDER BY sort_order ASC, created_at ASC",
         )
         .bind(project_id)
-        .fetch_all(&**db)
+        .fetch_all()
         .await?;
         rows.iter().map(Environment::from_row).collect()
     }
@@ -72,34 +71,34 @@ impl Environment {
         project_id: &str,
         key: &str,
     ) -> Result<Option<Environment>, sqlx::Error> {
-        let row = sqlx::query(
+        let row = db.query(
             "SELECT id, project_id, key, name, color, require_approval, sort_order, created_at \
              FROM environments WHERE project_id = ? AND key = ?",
         )
         .bind(project_id)
         .bind(key)
-        .fetch_optional(&**db)
+        .fetch_optional()
         .await?;
         row.as_ref().map(Environment::from_row).transpose()
     }
 
     pub async fn get(db: &DbPool, id: &str) -> Result<Option<Environment>, sqlx::Error> {
-        let row = sqlx::query(
+        let row = db.query(
             "SELECT id, project_id, key, name, color, require_approval, sort_order, created_at \
              FROM environments WHERE id = ?",
         )
         .bind(id)
-        .fetch_optional(&**db)
+        .fetch_optional()
         .await?;
         row.as_ref().map(Environment::from_row).transpose()
     }
 
     pub async fn count_for_project(db: &DbPool, project_id: &str) -> Result<i64, sqlx::Error> {
-        let row = sqlx::query("SELECT COUNT(*) AS c FROM environments WHERE project_id = ?")
+        let row = db.query("SELECT COUNT(*) AS c FROM environments WHERE project_id = ?")
             .bind(project_id)
-            .fetch_one(&**db)
+            .fetch_one()
             .await?;
-        row.try_get::<i64, _>("c")
+        row.try_get::<i64>("c")
     }
 
     pub async fn create(
@@ -109,7 +108,7 @@ impl Environment {
         sort_order: i64,
     ) -> Result<Environment, sqlx::Error> {
         let id = new_id();
-        sqlx::query(
+        db.query(
             "INSERT INTO environments \
              (id, project_id, key, name, color, require_approval, sort_order, created_at) \
              VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
@@ -119,10 +118,10 @@ impl Environment {
         .bind(&c.key)
         .bind(&c.name)
         .bind(c.color.as_deref().unwrap_or("#94a3b8"))
-        .bind(if c.require_approval.unwrap_or(false) { 1_i64 } else { 0_i64 })
+        .bind(c.require_approval.unwrap_or(false))
         .bind(sort_order)
         .bind(now_iso())
-        .execute(&**db)
+        .execute()
         .await?;
         Environment::get(db, &id).await?.ok_or(sqlx::Error::RowNotFound)
     }
@@ -139,23 +138,23 @@ impl Environment {
         let name = u.name.unwrap_or(existing.name);
         let color = u.color.unwrap_or(existing.color);
         let require_approval = u.require_approval.unwrap_or(existing.require_approval);
-        sqlx::query(
+        db.query(
             "UPDATE environments SET name = ?, color = ?, require_approval = ? WHERE id = ?",
         )
         .bind(&name)
         .bind(&color)
-        .bind(if require_approval { 1_i64 } else { 0_i64 })
+        .bind(require_approval)
         .bind(id)
-        .execute(&**db)
+        .execute()
         .await?;
         Environment::get(db, id).await
     }
 
     pub async fn delete(db: &DbPool, id: &str) -> Result<bool, sqlx::Error> {
-        let res = sqlx::query("DELETE FROM environments WHERE id = ?")
+        let res = db.query("DELETE FROM environments WHERE id = ?")
             .bind(id)
-            .execute(&**db)
+            .execute()
             .await?;
-        Ok(res.rows_affected() > 0)
+        Ok(res > 0)
     }
 }

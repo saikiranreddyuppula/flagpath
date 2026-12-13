@@ -4,7 +4,6 @@ use axum::routing::{get, patch};
 use axum::{Json, Router};
 use serde::Deserialize;
 use serde_json::json;
-use sqlx::Row;
 
 use crate::api::projects::is_valid_slug;
 use crate::audit;
@@ -78,7 +77,7 @@ async fn create(
 
     let id = new_id();
     let now = now_iso();
-    sqlx::query(
+    state.db().query(
         "INSERT INTO segments (id, project_id, key, name, description, conditions, created_at, updated_at) \
          VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
     )
@@ -90,7 +89,7 @@ async fn create(
     .bind(serde_json::to_string(&body.conditions).unwrap_or("[]".to_string()))
     .bind(&now)
     .bind(&now)
-    .execute(&**state.db())
+    .execute()
     .await
     .map_err(ApiError::from)?;
 
@@ -146,7 +145,7 @@ async fn update(
         .map(|c| serde_json::to_string(&c).unwrap_or("[]".to_string()))
         .unwrap_or_else(|| serde_json::to_string(&before.conditions).unwrap_or("[]".to_string()));
 
-    sqlx::query(
+    state.db().query(
         "UPDATE segments SET name = ?, description = ?, conditions = ?, updated_at = ? WHERE id = ?",
     )
     .bind(&name)
@@ -154,7 +153,7 @@ async fn update(
     .bind(&conds)
     .bind(now_iso())
     .bind(&id)
-    .execute(&**state.db())
+    .execute()
     .await
     .map_err(ApiError::from)?;
 
@@ -193,7 +192,7 @@ async fn delete(
     // or via the older `attribute:"segment"` shape. Scoping to the segment's
     // project_id is essential — segment keys are only unique within a project,
     // so a global match would 409 on unrelated keys in other projects.
-    let row = sqlx::query(
+    let row = state.db().query(
         "SELECT f.id, f.key FROM flags f \
          JOIN flag_states fs ON fs.flag_id = f.id \
          WHERE f.project_id = ? \
@@ -205,7 +204,7 @@ async fn delete(
     )
     .bind(&before.project_id)
     .bind(format!("%\"{}\"%", before.key))
-    .fetch_all(&**state.db())
+    .fetch_all()
     .await
     .map_err(ApiError::from)?;
     if !row.is_empty() {
@@ -213,8 +212,8 @@ async fn delete(
             .iter()
             .map(|r| {
                 json!({
-                    "id": r.try_get::<String, _>("id").unwrap_or_default(),
-                    "key": r.try_get::<String, _>("key").unwrap_or_default(),
+                    "id": r.try_get::<String>("id").unwrap_or_default(),
+                    "key": r.try_get::<String>("key").unwrap_or_default(),
                 })
             })
             .collect();
@@ -224,9 +223,9 @@ async fn delete(
         ));
     }
 
-    sqlx::query("DELETE FROM segments WHERE id = ?")
+    state.db().query("DELETE FROM segments WHERE id = ?")
         .bind(&id)
-        .execute(&**state.db())
+        .execute()
         .await
         .map_err(ApiError::from)?;
 

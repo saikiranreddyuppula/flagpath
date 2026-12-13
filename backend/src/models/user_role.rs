@@ -1,6 +1,5 @@
 //! User-role junction table CRUD.
 
-use sqlx::Row;
 
 use crate::db::DbPool;
 use crate::models::role::Role;
@@ -10,10 +9,10 @@ pub struct UserRole;
 impl UserRole {
     pub async fn assign(db: &DbPool, user_id: &str, role_id: &str) -> Result<(), sqlx::Error> {
         // Idempotent insert (cross-driver: try insert, ignore conflict).
-        let res = sqlx::query("INSERT INTO user_roles (user_id, role_id) VALUES (?, ?)")
+        let res = db.query("INSERT INTO user_roles (user_id, role_id) VALUES (?, ?)")
             .bind(user_id)
             .bind(role_id)
-            .execute(&**db)
+            .execute()
             .await;
         match res {
             Ok(_) => Ok(()),
@@ -29,23 +28,23 @@ impl UserRole {
     }
 
     pub async fn unassign(db: &DbPool, user_id: &str, role_id: &str) -> Result<bool, sqlx::Error> {
-        let res = sqlx::query("DELETE FROM user_roles WHERE user_id = ? AND role_id = ?")
+        let res = db.query("DELETE FROM user_roles WHERE user_id = ? AND role_id = ?")
             .bind(user_id)
             .bind(role_id)
-            .execute(&**db)
+            .execute()
             .await?;
-        Ok(res.rows_affected() > 0)
+        Ok(res > 0)
     }
 
     pub async fn roles_for_user(db: &DbPool, user_id: &str) -> Result<Vec<Role>, sqlx::Error> {
-        let rows = sqlx::query(
+        let rows = db.query(
             "SELECT r.id, r.key, r.name, r.description, r.is_system, r.permissions, \
              r.created_at, r.updated_at \
              FROM roles r JOIN user_roles ur ON ur.role_id = r.id \
              WHERE ur.user_id = ? ORDER BY r.is_system DESC, r.key ASC",
         )
         .bind(user_id)
-        .fetch_all(&**db)
+        .fetch_all()
         .await?;
         let mut out = Vec::with_capacity(rows.len());
         for row in rows {
@@ -83,10 +82,10 @@ impl UserRole {
     }
 
     pub async fn user_count_for_role(db: &DbPool, role_id: &str) -> Result<i64, sqlx::Error> {
-        let row = sqlx::query("SELECT COUNT(*) AS c FROM user_roles WHERE role_id = ?")
+        let row = db.query("SELECT COUNT(*) AS c FROM user_roles WHERE role_id = ?")
             .bind(role_id)
-            .fetch_one(&**db)
+            .fetch_one()
             .await?;
-        row.try_get::<i64, _>("c")
+        row.try_get::<i64>("c")
     }
 }

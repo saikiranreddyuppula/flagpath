@@ -1,7 +1,6 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use sqlx::Row;
 
 use crate::db::DbPool;
 use crate::models::{
@@ -25,7 +24,7 @@ pub struct ScheduledRollout {
 }
 
 impl ScheduledRollout {
-    pub fn from_row(row: &sqlx::any::AnyRow) -> Result<Self, sqlx::Error> {
+    pub fn from_row(row: &crate::db::DbRow) -> Result<Self, sqlx::Error> {
         let payload_s: String = row.try_get("payload")?;
         Ok(ScheduledRollout {
             id: row.try_get("id")?,
@@ -55,12 +54,12 @@ impl ScheduledRollout {
         if status.is_some() { sql.push_str(" AND status = ?"); }
         sql.push_str(" ORDER BY scheduled_for ASC LIMIT ?");
 
-        let mut q = sqlx::query(&sql);
+        let mut q = db.query(&sql);
         if let Some(v) = flag_id { q = q.bind(v); }
         if let Some(v) = environment_id { q = q.bind(v); }
         if let Some(v) = status { q = q.bind(v); }
         q = q.bind(limit);
-        let rows = q.fetch_all(&**db).await?;
+        let rows = q.fetch_all().await?;
         rows.iter().map(ScheduledRollout::from_row).collect()
     }
 
@@ -69,7 +68,7 @@ impl ScheduledRollout {
         project_id: &str,
         limit: i64,
     ) -> Result<Vec<ScheduledRollout>, sqlx::Error> {
-        let rows = sqlx::query(
+        let rows = db.query(
             "SELECT sr.* FROM scheduled_rollouts sr \
              JOIN flags f ON f.id = sr.flag_id \
              WHERE f.project_id = ? \
@@ -77,15 +76,15 @@ impl ScheduledRollout {
         )
         .bind(project_id)
         .bind(limit)
-        .fetch_all(&**db)
+        .fetch_all()
         .await?;
         rows.iter().map(ScheduledRollout::from_row).collect()
     }
 
     pub async fn get(db: &DbPool, id: &str) -> Result<Option<ScheduledRollout>, sqlx::Error> {
-        let row = sqlx::query("SELECT * FROM scheduled_rollouts WHERE id = ?")
+        let row = db.query("SELECT * FROM scheduled_rollouts WHERE id = ?")
             .bind(id)
-            .fetch_optional(&**db)
+            .fetch_optional()
             .await?;
         row.as_ref().map(ScheduledRollout::from_row).transpose()
     }
@@ -100,7 +99,7 @@ impl ScheduledRollout {
         created_by_user_id: &str,
     ) -> Result<ScheduledRollout, sqlx::Error> {
         let id = new_id();
-        sqlx::query(
+        db.query(
             "INSERT INTO scheduled_rollouts \
              (id, flag_id, environment_id, scheduled_for, action, payload, created_by_user_id, \
               status, fired_at, error, created_at) \
@@ -114,18 +113,18 @@ impl ScheduledRollout {
         .bind(serde_json::to_string(payload).unwrap_or_else(|_| "{}".into()))
         .bind(created_by_user_id)
         .bind(now_iso())
-        .execute(&**db)
+        .execute()
         .await?;
         ScheduledRollout::get(db, &id).await?.ok_or(sqlx::Error::RowNotFound)
     }
 
     pub async fn cancel(db: &DbPool, id: &str) -> Result<bool, sqlx::Error> {
-        let res = sqlx::query(
+        let res = db.query(
             "UPDATE scheduled_rollouts SET status='cancelled' WHERE id = ? AND status='pending'",
         )
         .bind(id)
-        .execute(&**db)
+        .execute()
         .await?;
-        Ok(res.rows_affected() > 0)
+        Ok(res > 0)
     }
 }

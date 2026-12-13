@@ -42,15 +42,15 @@ async fn list_stale_flags(
         .map_err(ApiError::from)?
         .ok_or(ApiError::not_found())?;
 
-    let rows = sqlx::query(
+    let rows = state.db().query(
         "SELECT id, project_id, key, name, description, kind, variants, default_variant, \
          tags, prerequisites, archived, client_visible, created_at, updated_at, \
          stale_since, last_evaluated_at \
-         FROM flags WHERE project_id = ? AND stale_since IS NOT NULL AND archived = 0 \
+         FROM flags WHERE project_id = ? AND stale_since IS NOT NULL AND archived = FALSE \
          ORDER BY stale_since ASC",
     )
     .bind(&project.id)
-    .fetch_all(&**state.db())
+    .fetch_all()
     .await
     .map_err(ApiError::from)?;
 

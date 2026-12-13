@@ -26,7 +26,7 @@ pub async fn log(
     let now = now_iso();
     let payload_str = payload.to_string();
 
-    let res = sqlx::query(
+    let res = state.db().query(
         "INSERT INTO audit_log \
          (id, actor_user_id, action, resource_type, resource_id, project_id, environment_id, payload, created_at) \
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -40,7 +40,7 @@ pub async fn log(
     .bind(environment_id)
     .bind(&payload_str)
     .bind(&now)
-    .execute(&**state.db())
+    .execute()
     .await;
 
     if let Err(e) = res {

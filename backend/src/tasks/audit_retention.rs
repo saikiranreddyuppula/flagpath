@@ -42,12 +42,12 @@ pub async fn run_once(state: &AppState) -> anyhow::Result<()> {
     }
     let cutoff = Utc::now() - chrono::Duration::days(days);
     let cutoff_str = cutoff.to_rfc3339();
-    let res = sqlx::query("DELETE FROM audit_log WHERE created_at < ?")
+    let res = state.db().query("DELETE FROM audit_log WHERE created_at < ?")
         .bind(&cutoff_str)
-        .execute(&**state.db())
+        .execute()
         .await?;
     tracing::info!(
-        deleted = res.rows_affected(),
+        deleted = res,
         cutoff = %cutoff_str,
         "audit retention sweep complete"
     );

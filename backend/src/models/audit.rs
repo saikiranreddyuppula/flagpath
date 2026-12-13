@@ -1,7 +1,6 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use sqlx::Row;
 
 use crate::db::DbPool;
 use crate::models::{new_id, now_iso, user::read_dt_pub};
@@ -20,7 +19,7 @@ pub struct AuditLog {
 }
 
 impl AuditLog {
-    fn from_row(row: &sqlx::any::AnyRow) -> Result<Self, sqlx::Error> {
+    fn from_row(row: &crate::db::DbRow) -> Result<Self, sqlx::Error> {
         let payload_s: String = row.try_get("payload")?;
         Ok(AuditLog {
             id: row.try_get("id")?,
@@ -36,13 +35,13 @@ impl AuditLog {
     }
 
     pub async fn list(db: &DbPool, limit: i64) -> Result<Vec<AuditLog>, sqlx::Error> {
-        let rows = sqlx::query(
+        let rows = db.query(
             "SELECT id, actor_user_id, action, resource_type, resource_id, project_id, \
              environment_id, payload, created_at \
              FROM audit_log ORDER BY created_at DESC LIMIT ?",
         )
         .bind(limit)
-        .fetch_all(&**db)
+        .fetch_all()
         .await?;
         rows.iter().map(AuditLog::from_row).collect()
     }
@@ -58,7 +57,7 @@ impl AuditLog {
         payload: &Value,
     ) -> Result<(), sqlx::Error> {
         let id = new_id();
-        sqlx::query(
+        db.query(
             "INSERT INTO audit_log \
              (id, actor_user_id, action, resource_type, resource_id, project_id, environment_id, \
               payload, created_at) \
@@ -73,7 +72,7 @@ impl AuditLog {
         .bind(environment_id)
         .bind(serde_json::to_string(payload).unwrap_or_else(|_| "{}".into()))
         .bind(now_iso())
-        .execute(&**db)
+        .execute()
         .await?;
         Ok(())
     }

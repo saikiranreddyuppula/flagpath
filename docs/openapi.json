@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Flagpath HTTP API",
-    "version": "0.1.0",
+    "version": "0.1.1",
     "description": "Self-hosted feature flag platform. All dashboard routes use JWT (HS256, `Authorization: Bearer <jwt>`). SDK routes use opaque API keys (`Authorization: Bearer flg_sk_...` / `flg_ck_...` / `flg_dk_...`). All routes are mounted under `/api/v1`.",
     "license": { "name": "Apache-2.0" },
     "contact": { "name": "Flagpath" }

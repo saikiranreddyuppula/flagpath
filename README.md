@@ -22,7 +22,7 @@ docker compose -p flagpath exec flagpath cat /data/bootstrap-password
 ```
 
 Run these commands from the directory containing the
-[release's compose.yaml](https://github.com/saikiranreddyuppula/flagpath/releases/download/v0.1.0/compose.yaml).
+[release's compose.yaml](https://github.com/saikiranreddyuppula/flagpath/releases/download/v0.1.1/compose.yaml).
 Open [the dashboard](http://localhost:8080), sign in as `admin@flagpath.local`,
 and change the generated password. Then remove the initial password file.
 

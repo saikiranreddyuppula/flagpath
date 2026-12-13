@@ -333,16 +333,16 @@ mod tests {
         let dir = TestDir::new();
         let db = database(&dir).await;
         let path = dir.0.join("admin-password");
-        sqlx::query(
+        db.query(
             "CREATE TRIGGER reject_admin BEFORE INSERT ON users BEGIN SELECT RAISE(ABORT, 'test'); END"
         )
-        .execute(db.inner())
+        .execute()
         .await
         .unwrap();
         assert!(bootstrap_admin(&db, Some(&path)).await.is_err());
         assert!(!path.exists());
-        sqlx::query("DROP TRIGGER reject_admin")
-            .execute(db.inner())
+        db.query("DROP TRIGGER reject_admin")
+            .execute()
             .await
             .unwrap();
         bootstrap_admin(&db, Some(&path)).await.unwrap();
@@ -355,16 +355,16 @@ mod tests {
         let dir = TestDir::new();
         let db = database(&dir).await;
         let path = dir.0.join("admin-password");
-        sqlx::query(
+        db.query(
             "CREATE TRIGGER reject_role BEFORE INSERT ON user_roles BEGIN SELECT RAISE(ABORT, 'test'); END"
         )
-        .execute(db.inner())
+        .execute()
         .await
         .unwrap();
         assert!(bootstrap_admin(&db, Some(&path)).await.is_err());
         let password = fs::read_to_string(&path).unwrap();
-        sqlx::query("DROP TRIGGER reject_role")
-            .execute(db.inner())
+        db.query("DROP TRIGGER reject_role")
+            .execute()
             .await
             .unwrap();
         bootstrap_admin(&db, Some(&path)).await.unwrap();

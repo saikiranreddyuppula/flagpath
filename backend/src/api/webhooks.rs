@@ -5,7 +5,6 @@ use axum::{Json, Router};
 use rand::RngCore;
 use serde::Deserialize;
 use serde_json::json;
-use sqlx::Row;
 
 use crate::audit;
 use crate::auth::AuthUser;
@@ -74,9 +73,9 @@ async fn create_for_project(
 
     let id = new_id();
     let now = now_iso();
-    sqlx::query(
+    state.db().query(
         "INSERT INTO webhooks (id, project_id, url, secret, events, enabled, created_at) \
-         VALUES (?, ?, ?, ?, ?, 1, ?)",
+         VALUES (?, ?, ?, ?, ?, TRUE, ?)",
     )
     .bind(&id)
     .bind(&project_id)
@@ -84,7 +83,7 @@ async fn create_for_project(
     .bind(&secret)
     .bind(serde_json::to_string(&body.events).unwrap())
     .bind(&now)
-    .execute(&**state.db())
+    .execute()
     .await
     .map_err(ApiError::from)?;
 
@@ -139,15 +138,15 @@ async fn update(
     let enabled = body.enabled.unwrap_or(before.enabled);
     let secret = body.secret.or(before.secret.clone());
 
-    sqlx::query(
+    state.db().query(
         "UPDATE webhooks SET url = ?, events = ?, enabled = ?, secret = ? WHERE id = ?",
     )
     .bind(&url)
     .bind(serde_json::to_string(&events).unwrap())
-    .bind(if enabled { 1_i64 } else { 0_i64 })
+    .bind(enabled)
     .bind(&secret)
     .bind(&id)
-    .execute(&**state.db())
+    .execute()
     .await
     .map_err(ApiError::from)?;
 
@@ -179,9 +178,9 @@ async fn delete(
         .await
         .map_err(ApiError::from)?
         .ok_or(ApiError::not_found())?;
-    sqlx::query("DELETE FROM webhooks WHERE id = ?")
+    state.db().query("DELETE FROM webhooks WHERE id = ?")
         .bind(&id)
-        .execute(&**state.db())
+        .execute()
         .await
         .map_err(ApiError::from)?;
     audit::log(
@@ -231,13 +230,13 @@ async fn deliveries(
 ) -> Result<Json<serde_json::Value>, ApiError> {
     user.require_admin()?;
     let limit = q.limit.unwrap_or(50).clamp(1, 200);
-    let rows = sqlx::query(
+    let rows = state.db().query(
         "SELECT id, webhook_id, event, payload, status_code, response_body, attempt, succeeded, created_at \
          FROM webhook_deliveries WHERE webhook_id = ? ORDER BY created_at DESC LIMIT ?",
     )
     .bind(&id)
     .bind(limit)
-    .fetch_all(&**state.db())
+    .fetch_all()
     .await
     .map_err(ApiError::from)?;
     let items: Vec<serde_json::Value> = rows
@@ -245,15 +244,15 @@ async fn deliveries(
         .map(|r| {
             let payload: String = r.try_get("payload").unwrap_or_default();
             json!({
-                "id": r.try_get::<String, _>("id").unwrap_or_default(),
-                "webhook_id": r.try_get::<String, _>("webhook_id").unwrap_or_default(),
-                "event": r.try_get::<String, _>("event").unwrap_or_default(),
+                "id": r.try_get::<String>("id").unwrap_or_default(),
+                "webhook_id": r.try_get::<String>("webhook_id").unwrap_or_default(),
+                "event": r.try_get::<String>("event").unwrap_or_default(),
                 "payload": serde_json::from_str::<serde_json::Value>(&payload).unwrap_or_default(),
-                "status_code": r.try_get::<Option<i64>, _>("status_code").unwrap_or(None),
-                "response_body": r.try_get::<Option<String>, _>("response_body").unwrap_or(None),
-                "attempt": r.try_get::<i64, _>("attempt").unwrap_or(0),
-                "succeeded": r.try_get::<i64, _>("succeeded").unwrap_or(0) != 0,
-                "created_at": r.try_get::<String, _>("created_at").unwrap_or_default(),
+                "status_code": r.try_get::<Option<i64>>("status_code").unwrap_or(None),
+                "response_body": r.try_get::<Option<String>>("response_body").unwrap_or(None),
+                "attempt": r.try_get::<i64>("attempt").unwrap_or(0),
+                "succeeded": crate::models::user::read_bool_pub(r, "succeeded").unwrap_or(false),
+                "created_at": r.try_get::<String>("created_at").unwrap_or_default(),
             })
         })
         .collect();

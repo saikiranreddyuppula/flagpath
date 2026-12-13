@@ -7,7 +7,6 @@
 
 use std::time::Duration;
 
-use sqlx::Row;
 use tokio::sync::mpsc::Receiver;
 
 use crate::models::{new_id, now_iso};
@@ -34,12 +33,12 @@ pub async fn run(state: AppState, mut rx: Receiver<WebhookEvent>) {
 }
 
 async fn handle_event(state: &AppState, evt: &WebhookEvent) -> anyhow::Result<()> {
-    let rows = sqlx::query(
+    let rows = state.db().query(
         "SELECT id, project_id, url, secret, events, enabled FROM webhooks \
-         WHERE enabled = 1 AND (project_id IS NULL OR project_id = ?)",
+         WHERE enabled = TRUE AND (project_id IS NULL OR project_id = ?)",
     )
     .bind(&evt.project_id)
-    .fetch_all(&**state.db())
+    .fetch_all()
     .await?;
 
     for r in rows {
@@ -158,10 +157,10 @@ async fn deliver(
     // auto-disable the webhook per SPEC §S-WHK-1 so it stops eating dispatch
     // budget. Operators re-enable it explicitly via PATCH /webhooks/:id.
     let err_msg = last_body.as_deref().unwrap_or("delivery failed");
-    let _ = sqlx::query("UPDATE webhooks SET last_error = ?, enabled = 0 WHERE id = ?")
+    let _ = state.db().query("UPDATE webhooks SET last_error = ?, enabled = FALSE WHERE id = ?")
         .bind(err_msg)
         .bind(webhook_id)
-        .execute(&**state.db())
+        .execute()
         .await;
     tracing::warn!(
         webhook_id = %webhook_id,
@@ -182,7 +181,7 @@ async fn record_delivery(
 ) {
     let id = new_id();
     let now = now_iso();
-    let _ = sqlx::query(
+    let _ = state.db().query(
         "INSERT INTO webhook_deliveries (id, webhook_id, event, payload, status_code, response_body, attempt, succeeded, created_at) \
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
     )
@@ -193,18 +192,18 @@ async fn record_delivery(
     .bind(status.map(|s| s as i64))
     .bind(body)
     .bind(attempt as i64)
-    .bind(if succeeded { 1_i64 } else { 0_i64 })
+    .bind(succeeded)
     .bind(&now)
-    .execute(&**state.db())
+    .execute()
     .await;
 
     if succeeded {
-        let _ = sqlx::query(
+        let _ = state.db().query(
             "UPDATE webhooks SET last_delivered_at = ?, last_error = NULL WHERE id = ?",
         )
         .bind(&now)
         .bind(webhook_id)
-        .execute(&**state.db())
+        .execute()
         .await;
     }
 }

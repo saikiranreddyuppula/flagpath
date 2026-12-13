@@ -1,7 +1,6 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
-use sqlx::Row;
 
 use crate::db::DbPool;
 use crate::models::{
@@ -32,7 +31,7 @@ pub struct Flag {
 }
 
 impl Flag {
-    pub fn from_row(row: &sqlx::any::AnyRow) -> Result<Self, sqlx::Error> {
+    pub fn from_row(row: &crate::db::DbRow) -> Result<Self, sqlx::Error> {
         let variants_s: String = row.try_get("variants")?;
         let tags_s: String = row.try_get("tags")?;
         let prereq_s: String = row.try_get("prerequisites")?;
@@ -107,7 +106,7 @@ impl Flag {
         limit: i64,
     ) -> Result<Vec<Flag>, sqlx::Error> {
         let rows = match archived {
-            None => sqlx::query(
+            None => db.query(
                 "SELECT id, project_id, key, name, description, kind, variants, default_variant, \
                  tags, prerequisites, archived, client_visible, created_at, updated_at, \
                  stale_since, last_evaluated_at \
@@ -115,18 +114,18 @@ impl Flag {
             )
             .bind(project_id)
             .bind(limit)
-            .fetch_all(&**db)
+            .fetch_all()
             .await?,
-            Some(arch) => sqlx::query(
+            Some(arch) => db.query(
                 "SELECT id, project_id, key, name, description, kind, variants, default_variant, \
                  tags, prerequisites, archived, client_visible, created_at, updated_at, \
                  stale_since, last_evaluated_at \
                  FROM flags WHERE project_id = ? AND archived = ? ORDER BY created_at DESC LIMIT ?",
             )
             .bind(project_id)
-            .bind(if arch { 1_i64 } else { 0_i64 })
+            .bind(arch)
             .bind(limit)
-            .fetch_all(&**db)
+            .fetch_all()
             .await?,
         };
         rows.iter().map(Flag::from_row).collect()
@@ -137,7 +136,7 @@ impl Flag {
         project_id: &str,
         key: &str,
     ) -> Result<Option<Flag>, sqlx::Error> {
-        let row = sqlx::query(
+        let row = db.query(
             "SELECT id, project_id, key, name, description, kind, variants, default_variant, \
              tags, prerequisites, archived, client_visible, created_at, updated_at, \
              stale_since, last_evaluated_at \
@@ -145,20 +144,20 @@ impl Flag {
         )
         .bind(project_id)
         .bind(key)
-        .fetch_optional(&**db)
+        .fetch_optional()
         .await?;
         row.as_ref().map(Flag::from_row).transpose()
     }
 
     pub async fn get(db: &DbPool, id: &str) -> Result<Option<Flag>, sqlx::Error> {
-        let row = sqlx::query(
+        let row = db.query(
             "SELECT id, project_id, key, name, description, kind, variants, default_variant, \
              tags, prerequisites, archived, client_visible, created_at, updated_at, \
              stale_since, last_evaluated_at \
              FROM flags WHERE id = ?",
         )
         .bind(id)
-        .fetch_optional(&**db)
+        .fetch_optional()
         .await?;
         row.as_ref().map(Flag::from_row).transpose()
     }
@@ -170,7 +169,7 @@ impl Flag {
     ) -> Result<Flag, sqlx::Error> {
         let id = new_id();
         let now = now_iso();
-        sqlx::query(
+        db.query(
             "INSERT INTO flags \
              (id, project_id, key, name, description, kind, variants, default_variant, \
               tags, prerequisites, archived, client_visible, created_at, updated_at) \
@@ -186,20 +185,20 @@ impl Flag {
         .bind(&c.default_variant)
         .bind(serde_json::to_string(&c.tags.unwrap_or_default()).unwrap_or_else(|_| "[]".into()))
         .bind(serde_json::to_string(&c.prerequisites.unwrap_or_default()).unwrap_or_else(|_| "[]".into()))
-        .bind(0_i64)
-        .bind(if c.client_visible.unwrap_or(true) { 1_i64 } else { 0_i64 })
+        .bind(false)
+        .bind(c.client_visible.unwrap_or(true))
         .bind(&now)
         .bind(&now)
-        .execute(&**db)
+        .execute()
         .await?;
         Flag::get(db, &id).await?.ok_or(sqlx::Error::RowNotFound)
     }
 
     pub async fn delete(db: &DbPool, id: &str) -> Result<bool, sqlx::Error> {
-        let res = sqlx::query("DELETE FROM flags WHERE id = ?")
+        let res = db.query("DELETE FROM flags WHERE id = ?")
             .bind(id)
-            .execute(&**db)
+            .execute()
             .await?;
-        Ok(res.rows_affected() > 0)
+        Ok(res > 0)
     }
 }

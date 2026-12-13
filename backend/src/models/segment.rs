@@ -1,7 +1,6 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use sqlx::Row;
 
 use crate::db::DbPool;
 use crate::models::{new_id, now_iso, user::read_dt_pub};
@@ -19,7 +18,7 @@ pub struct Segment {
 }
 
 impl Segment {
-    pub fn from_row(row: &sqlx::any::AnyRow) -> Result<Self, sqlx::Error> {
+    pub fn from_row(row: &crate::db::DbRow) -> Result<Self, sqlx::Error> {
         let cond_s: String = row.try_get("conditions")?;
         Ok(Segment {
             id: row.try_get("id")?,
@@ -55,12 +54,12 @@ impl Segment {
         db: &DbPool,
         project_id: &str,
     ) -> Result<Vec<Segment>, sqlx::Error> {
-        let rows = sqlx::query(
+        let rows = db.query(
             "SELECT id, project_id, key, name, description, conditions, created_at, updated_at \
              FROM segments WHERE project_id = ? ORDER BY created_at ASC",
         )
         .bind(project_id)
-        .fetch_all(&**db)
+        .fetch_all()
         .await?;
         rows.iter().map(Segment::from_row).collect()
     }
@@ -70,24 +69,24 @@ impl Segment {
         project_id: &str,
         key: &str,
     ) -> Result<Option<Segment>, sqlx::Error> {
-        let row = sqlx::query(
+        let row = db.query(
             "SELECT id, project_id, key, name, description, conditions, created_at, updated_at \
              FROM segments WHERE project_id = ? AND key = ?",
         )
         .bind(project_id)
         .bind(key)
-        .fetch_optional(&**db)
+        .fetch_optional()
         .await?;
         row.as_ref().map(Segment::from_row).transpose()
     }
 
     pub async fn get(db: &DbPool, id: &str) -> Result<Option<Segment>, sqlx::Error> {
-        let row = sqlx::query(
+        let row = db.query(
             "SELECT id, project_id, key, name, description, conditions, created_at, updated_at \
              FROM segments WHERE id = ?",
         )
         .bind(id)
-        .fetch_optional(&**db)
+        .fetch_optional()
         .await?;
         row.as_ref().map(Segment::from_row).transpose()
     }
@@ -99,7 +98,7 @@ impl Segment {
     ) -> Result<Segment, sqlx::Error> {
         let id = new_id();
         let now = now_iso();
-        sqlx::query(
+        db.query(
             "INSERT INTO segments \
              (id, project_id, key, name, description, conditions, created_at, updated_at) \
              VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
@@ -112,7 +111,7 @@ impl Segment {
         .bind(serde_json::to_string(&c.conditions).unwrap_or_else(|_| "[]".into()))
         .bind(&now)
         .bind(&now)
-        .execute(&**db)
+        .execute()
         .await?;
         Segment::get(db, &id).await?.ok_or(sqlx::Error::RowNotFound)
     }
@@ -129,7 +128,7 @@ impl Segment {
         let name = u.name.unwrap_or(existing.name);
         let description = u.description.or(existing.description);
         let conditions = u.conditions.unwrap_or(existing.conditions);
-        sqlx::query(
+        db.query(
             "UPDATE segments SET name = ?, description = ?, conditions = ?, updated_at = ? \
              WHERE id = ?",
         )
@@ -138,16 +137,16 @@ impl Segment {
         .bind(serde_json::to_string(&conditions).unwrap_or_else(|_| "[]".into()))
         .bind(now_iso())
         .bind(id)
-        .execute(&**db)
+        .execute()
         .await?;
         Segment::get(db, id).await
     }
 
     pub async fn delete(db: &DbPool, id: &str) -> Result<bool, sqlx::Error> {
-        let res = sqlx::query("DELETE FROM segments WHERE id = ?")
+        let res = db.query("DELETE FROM segments WHERE id = ?")
             .bind(id)
-            .execute(&**db)
+            .execute()
             .await?;
-        Ok(res.rows_affected() > 0)
+        Ok(res > 0)
     }
 }

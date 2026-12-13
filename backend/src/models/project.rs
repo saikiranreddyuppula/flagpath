@@ -1,6 +1,5 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
-use sqlx::Row;
 
 use crate::db::DbPool;
 use crate::models::{
@@ -18,7 +17,7 @@ pub struct Project {
 }
 
 impl Project {
-    pub fn from_row(row: &sqlx::any::AnyRow) -> Result<Self, sqlx::Error> {
+    pub fn from_row(row: &crate::db::DbRow) -> Result<Self, sqlx::Error> {
         Ok(Project {
             id: row.try_get("id")?,
             key: row.try_get("key")?,
@@ -45,32 +44,32 @@ pub struct UpdateProject {
 
 impl Project {
     pub async fn list(db: &DbPool, limit: i64) -> Result<Vec<Project>, sqlx::Error> {
-        let rows = sqlx::query(
+        let rows = db.query(
             "SELECT id, key, name, description, created_at \
              FROM projects ORDER BY created_at ASC LIMIT ?",
         )
         .bind(limit)
-        .fetch_all(&**db)
+        .fetch_all()
         .await?;
         rows.iter().map(Project::from_row).collect()
     }
 
     pub async fn get(db: &DbPool, id: &str) -> Result<Option<Project>, sqlx::Error> {
-        let row = sqlx::query(
+        let row = db.query(
             "SELECT id, key, name, description, created_at FROM projects WHERE id = ?",
         )
         .bind(id)
-        .fetch_optional(&**db)
+        .fetch_optional()
         .await?;
         row.as_ref().map(Project::from_row).transpose()
     }
 
     pub async fn get_by_key(db: &DbPool, key: &str) -> Result<Option<Project>, sqlx::Error> {
-        let row = sqlx::query(
+        let row = db.query(
             "SELECT id, key, name, description, created_at FROM projects WHERE key = ?",
         )
         .bind(key)
-        .fetch_optional(&**db)
+        .fetch_optional()
         .await?;
         row.as_ref().map(Project::from_row).transpose()
     }
@@ -88,7 +87,7 @@ impl Project {
 
     pub async fn create(db: &DbPool, c: CreateProject) -> Result<Project, sqlx::Error> {
         let id = new_id();
-        sqlx::query(
+        db.query(
             "INSERT INTO projects (id, key, name, description, created_at) VALUES (?, ?, ?, ?, ?)",
         )
         .bind(&id)
@@ -96,7 +95,7 @@ impl Project {
         .bind(&c.name)
         .bind(&c.description)
         .bind(now_iso())
-        .execute(&**db)
+        .execute()
         .await?;
         Project::get(db, &id).await?.ok_or(sqlx::Error::RowNotFound)
     }
@@ -112,21 +111,21 @@ impl Project {
         };
         let name = u.name.unwrap_or(existing.name);
         let description = u.description.or(existing.description);
-        sqlx::query("UPDATE projects SET name = ?, description = ? WHERE id = ?")
+        db.query("UPDATE projects SET name = ?, description = ? WHERE id = ?")
             .bind(&name)
             .bind(&description)
             .bind(id)
-            .execute(&**db)
+            .execute()
             .await?;
         Project::get(db, id).await
     }
 
     pub async fn delete(db: &DbPool, id: &str) -> Result<bool, sqlx::Error> {
-        let res = sqlx::query("DELETE FROM projects WHERE id = ?")
+        let res = db.query("DELETE FROM projects WHERE id = ?")
             .bind(id)
-            .execute(&**db)
+            .execute()
             .await?;
-        Ok(res.rows_affected() > 0)
+        Ok(res > 0)
     }
 }
 

@@ -1,6 +1,5 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
-use sqlx::Row;
 
 use crate::db::DbPool;
 use crate::models::{
@@ -23,7 +22,7 @@ pub struct Webhook {
 }
 
 impl Webhook {
-    pub fn from_row(row: &sqlx::any::AnyRow) -> Result<Self, sqlx::Error> {
+    pub fn from_row(row: &crate::db::DbRow) -> Result<Self, sqlx::Error> {
         let events_s: String = row.try_get("events")?;
         Ok(Webhook {
             id: row.try_get("id")?,
@@ -39,12 +38,12 @@ impl Webhook {
     }
 
     pub async fn list(db: &DbPool, limit: i64) -> Result<Vec<Webhook>, sqlx::Error> {
-        let rows = sqlx::query(
+        let rows = db.query(
             "SELECT id, project_id, url, secret, events, enabled, last_error, last_delivered_at, \
              created_at FROM webhooks ORDER BY created_at DESC LIMIT ?",
         )
         .bind(limit)
-        .fetch_all(&**db)
+        .fetch_all()
         .await?;
         rows.iter().map(Webhook::from_row).collect()
     }
@@ -54,32 +53,32 @@ impl Webhook {
         project_id: Option<&str>,
     ) -> Result<Vec<Webhook>, sqlx::Error> {
         let rows = match project_id {
-            Some(pid) => sqlx::query(
+            Some(pid) => db.query(
                 "SELECT id, project_id, url, secret, events, enabled, last_error, last_delivered_at, \
                  created_at FROM webhooks WHERE project_id = ? OR project_id IS NULL \
                  ORDER BY created_at DESC",
             )
             .bind(pid)
-            .fetch_all(&**db)
+            .fetch_all()
             .await?,
-            None => sqlx::query(
+            None => db.query(
                 "SELECT id, project_id, url, secret, events, enabled, last_error, last_delivered_at, \
                  created_at FROM webhooks WHERE project_id IS NULL \
                  ORDER BY created_at DESC",
             )
-            .fetch_all(&**db)
+            .fetch_all()
             .await?,
         };
         rows.iter().map(Webhook::from_row).collect()
     }
 
     pub async fn get(db: &DbPool, id: &str) -> Result<Option<Webhook>, sqlx::Error> {
-        let row = sqlx::query(
+        let row = db.query(
             "SELECT id, project_id, url, secret, events, enabled, last_error, last_delivered_at, \
              created_at FROM webhooks WHERE id = ?",
         )
         .bind(id)
-        .fetch_optional(&**db)
+        .fetch_optional()
         .await?;
         row.as_ref().map(Webhook::from_row).transpose()
     }
@@ -92,10 +91,10 @@ impl Webhook {
         project_id: Option<&str>,
     ) -> Result<Webhook, sqlx::Error> {
         let id = new_id();
-        sqlx::query(
+        db.query(
             "INSERT INTO webhooks \
              (id, project_id, url, secret, events, enabled, last_error, last_delivered_at, created_at) \
-             VALUES (?, ?, ?, ?, ?, 1, NULL, NULL, ?)",
+             VALUES (?, ?, ?, ?, ?, TRUE, NULL, NULL, ?)",
         )
         .bind(&id)
         .bind(project_id)
@@ -103,16 +102,16 @@ impl Webhook {
         .bind(secret)
         .bind(serde_json::to_string(events).unwrap_or_else(|_| "[]".into()))
         .bind(now_iso())
-        .execute(&**db)
+        .execute()
         .await?;
         Webhook::get(db, &id).await?.ok_or(sqlx::Error::RowNotFound)
     }
 
     pub async fn delete(db: &DbPool, id: &str) -> Result<bool, sqlx::Error> {
-        let res = sqlx::query("DELETE FROM webhooks WHERE id = ?")
+        let res = db.query("DELETE FROM webhooks WHERE id = ?")
             .bind(id)
-            .execute(&**db)
+            .execute()
             .await?;
-        Ok(res.rows_affected() > 0)
+        Ok(res > 0)
     }
 }

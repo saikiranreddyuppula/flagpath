@@ -147,14 +147,14 @@ async fn approve(
     apply_pending(&state, &pc).await?;
 
     let now = now_iso();
-    sqlx::query(
+    state.db().query(
         "UPDATE pending_changes SET status = 'approved', reviewer_user_id = ?, reviewed_at = ?, applied_at = ? WHERE id = ?",
     )
     .bind(&user.id)
     .bind(&now)
     .bind(&now)
     .bind(&id)
-    .execute(&**state.db())
+    .execute()
     .await
     .map_err(ApiError::from)?;
 
@@ -227,14 +227,14 @@ async fn reject(
     }
 
     let now = now_iso();
-    sqlx::query(
+    state.db().query(
         "UPDATE pending_changes SET status = 'rejected', reviewer_user_id = ?, reviewed_at = ?, reject_reason = ? WHERE id = ?",
     )
     .bind(&user.id)
     .bind(&now)
     .bind(&body.reason)
     .bind(&id)
-    .execute(&**state.db())
+    .execute()
     .await
     .map_err(ApiError::from)?;
 
@@ -279,9 +279,9 @@ async fn cancel(
     if pc.requested_by_user_id != user.id && !is_admin {
         return Err(ApiError::forbidden());
     }
-    sqlx::query("DELETE FROM pending_changes WHERE id = ?")
+    state.db().query("DELETE FROM pending_changes WHERE id = ?")
         .bind(&id)
-        .execute(&**state.db())
+        .execute()
         .await
         .map_err(ApiError::from)?;
     audit::log(
@@ -309,14 +309,14 @@ pub(crate) async fn apply_pending(state: &AppState, pc: &PendingChange) -> Resul
                 .get("enabled")
                 .and_then(|v| v.as_bool())
                 .ok_or_else(|| ApiError::validation("payload_missing_enabled"))?;
-            sqlx::query(
+            state.db().query(
                 "UPDATE flag_states SET enabled = ?, updated_at = ? WHERE flag_id = ? AND environment_id = ?",
             )
-            .bind(if enabled { 1_i64 } else { 0_i64 })
+            .bind(enabled)
             .bind(now_iso())
             .bind(&pc.flag_id)
             .bind(&pc.environment_id)
-            .execute(&**state.db())
+            .execute()
             .await
             .map_err(ApiError::from)?;
         }
@@ -326,7 +326,7 @@ pub(crate) async fn apply_pending(state: &AppState, pc: &PendingChange) -> Resul
                 .get("default_variant_override")
                 .and_then(|v| v.as_str())
                 .map(String::from);
-            sqlx::query(
+            state.db().query(
                 "UPDATE flag_states SET rules = ?, default_variant_override = ?, updated_at = ? \
                  WHERE flag_id = ? AND environment_id = ?",
             )
@@ -335,15 +335,15 @@ pub(crate) async fn apply_pending(state: &AppState, pc: &PendingChange) -> Resul
             .bind(now_iso())
             .bind(&pc.flag_id)
             .bind(&pc.environment_id)
-            .execute(&**state.db())
+            .execute()
             .await
             .map_err(ApiError::from)?;
         }
         "flag.delete" => {
-            sqlx::query("UPDATE flags SET archived = 1, updated_at = ? WHERE id = ?")
+            state.db().query("UPDATE flags SET archived = TRUE, updated_at = ? WHERE id = ?")
                 .bind(now_iso())
                 .bind(&pc.flag_id)
-                .execute(&**state.db())
+                .execute()
                 .await
                 .map_err(ApiError::from)?;
         }

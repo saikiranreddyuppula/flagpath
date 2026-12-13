@@ -179,9 +179,9 @@ async fn delete(
     // Non-admin roles are removable even when assigned. Deleting the role first
     // would leave stale memberships because the MVP schema intentionally avoids
     // driver-specific FK cascades under sqlx::Any, so clear memberships here.
-    sqlx::query("DELETE FROM user_roles WHERE role_id = ?")
+    state.db().query("DELETE FROM user_roles WHERE role_id = ?")
         .bind(&id)
-        .execute(&**state.db())
+        .execute()
         .await
         .map_err(ApiError::from)?;
     Role::delete(state.db(), &id).await.map_err(ApiError::from)?;

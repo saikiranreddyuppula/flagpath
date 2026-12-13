@@ -118,7 +118,7 @@ async fn create(
     });
     let scopes_json = serde_json::to_string(&scopes_vec).unwrap_or_else(|_| "[]".into());
 
-    sqlx::query(
+    state.db().query(
         "INSERT INTO api_keys (id, project_id, environment_id, kind, key_prefix, key_last4, key_hash, name, scopes, created_at) \
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     )
@@ -132,7 +132,7 @@ async fn create(
     .bind(&body.name)
     .bind(&scopes_json)
     .bind(&now)
-    .execute(&**state.db())
+    .execute()
     .await
     .map_err(ApiError::from)?;
 
@@ -229,9 +229,9 @@ async fn revoke(
         .await
         .map_err(ApiError::from)?
         .ok_or(ApiError::not_found())?;
-    sqlx::query("DELETE FROM api_keys WHERE id = ?")
+    state.db().query("DELETE FROM api_keys WHERE id = ?")
         .bind(&id)
-        .execute(&**state.db())
+        .execute()
         .await
         .map_err(ApiError::from)?;
     audit::log(
@@ -261,13 +261,13 @@ async fn rotate(
     let (plaintext, key_hash) = generate_key(&key.key_prefix);
     let last4 = plaintext[plaintext.len().saturating_sub(4)..].to_string();
 
-    sqlx::query(
+    state.db().query(
         "UPDATE api_keys SET key_hash = ?, key_last4 = ? WHERE id = ?",
     )
     .bind(&key_hash)
     .bind(&last4)
     .bind(&id)
-    .execute(&**state.db())
+    .execute()
     .await
     .map_err(ApiError::from)?;
 
