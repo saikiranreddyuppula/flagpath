@@ -65,6 +65,13 @@ for run in 1 2; do
   docker start "$container" >/dev/null
   wait_healthy
   check_http
+  [[ $(docker exec "$container" stat -c %a /data/.flagpath-jwt-secret) == 600 ]] || fail "signing key permissions"
+  if [[ $run == 1 ]]; then
+    [[ $(docker exec "$container" stat -c %a /data/bootstrap-password) == 600 ]] || fail "bootstrap file permissions"
+    docker exec "$container" rm /data/bootstrap-password
+  else
+    docker exec "$container" test ! -e /data/bootstrap-password || fail "password reissued"
+  fi
   docker stop -t 15 "$container" >/dev/null
   [[ $(docker inspect --format '{{.State.ExitCode}}' "$container") == 0 ]] || fail "unclean shutdown"
 

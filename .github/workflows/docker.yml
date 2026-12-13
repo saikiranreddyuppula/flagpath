@@ -122,11 +122,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           echo "$GH_TOKEN" | podman login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          podman manifest push --all --digestfile digest localhost/flagpath:release "docker://$IMAGE:${GITHUB_REF_NAME#v}"
+          if podman manifest inspect "docker://$IMAGE:${GITHUB_REF_NAME#v}" >/dev/null 2>&1; then
+            echo "Version already published"
+            exit 1
+          fi
+          # Keep Docker's image configuration, including HEALTHCHECK.
+          podman manifest push --all --format v2s2 --digestfile digest localhost/flagpath:release "docker://$IMAGE:${GITHUB_REF_NAME#v}"
           echo "digest=$(cat digest)" >> "$GITHUB_OUTPUT"
           echo "$IMAGE@$(cat digest)" >> "$GITHUB_STEP_SUMMARY"
-          gh api "users/$GITHUB_REPOSITORY_OWNER/packages/container/flagpath" \
-            --jq '.visibility' | grep -Fx private
+          echo "$IMAGE@$(cat digest)"
 
   verify:
     needs: publish
@@ -154,4 +158,39 @@ jobs:
           release="$IMAGE:${GITHUB_REF_NAME#v}"
           docker pull "$release"
           docker image inspect --format '{{json .RepoDigests}}' "$release" | jq -e --arg ref "$IMAGE@$DIGEST" 'index($ref) != null'
+          test "$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$release")" = "$GITHUB_SHA"
           scripts/docker-smoke.sh "$release"
+
+  release:
+    needs: [publish, verify]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Attach Compose to the verified release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DIGEST: ${{ needs.publish.outputs.digest }}
+        run: |
+          [[ "$DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
+          test "$(gh api "repos/$GITHUB_REPOSITORY" --jq .visibility)" = private
+          sed -i "s|$IMAGE:${GITHUB_REF_NAME#v}|$IMAGE@$DIGEST|" compose.yaml
+          test "$(docker compose config --images)" = "$IMAGE@$DIGEST"
+          gh release create "$GITHUB_REF_NAME" compose.yaml --verify-tag \
+            --title "Flagpath $GITHUB_REF_NAME" --notes-file - <<EOF
+          Private Docker image for Linux AMD64 and ARM64, verified on fresh runners.
+
+          \`$IMAGE:${GITHUB_REF_NAME#v}\`
+
+          \`$IMAGE@$DIGEST\`
+
+          Download the digest-pinned Compose file below. After signing in to GHCR, run
+          \`docker compose -p flagpath up -d --wait\` and open http://localhost:8080.
+          See [first login, backups and upgrades]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/docs/DOCKER.md).
+
+          [Build and pull verification]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)
+          EOF

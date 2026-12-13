@@ -8,7 +8,8 @@ ARM64 use the same tag. Docker Desktop selects the native Linux image.
 ## First start
 
 With GitHub CLI access to the private repository, run these commands in an
-empty directory. Use your own GitHub username and a classic token with
+empty directory. The release asset pins the verified multi-platform digest.
+Use your own GitHub username and a classic token with
 [`read:packages`](https://docs.github.com/packages/working-with-a-github-packages-registry/working-with-the-container-registry)
 at the Docker password prompt. GitHub CLI and Docker authenticate separately.
 
@@ -112,5 +113,5 @@ The smoke test uses a disposable volume and an ephemeral loopback port.
 container tests on pull requests. Bump the backend package version and lockfile,
 Compose image, and documentation together. After merging, push a matching
 `vMAJOR.MINOR.PATCH` tag on main. Only Actions publishes to private GHCR.
-Wait for both fresh-pull jobs to pass before attaching `compose.yaml` and
+After both fresh-pull jobs pass, Actions attaches `compose.yaml` pinned to
 the manifest digest to the GitHub release. Use a new version for fixes.
